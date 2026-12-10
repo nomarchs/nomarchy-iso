@@ -4,7 +4,7 @@ The Omarchy ISO is the only supported way to install Omarchy. It ships the Omarc
 
 ## Get Omarchy
 
-1. [Download the ISO](https://omarchy.org).
+1. [Download the ISO](https://iso.nomarchy.dev/).
 2. Write it to a USB stick. Use [balenaEtcher](https://etcher.balena.io/) on Mac or Windows, or [caligula](https://github.com/ifd3f/caligula) on Linux.
 3. Turn off Secure Boot and/or TPM in the BIOS.
 4. Boot from the stick.
@@ -50,104 +50,12 @@ The rest of this file covers building, testing and publishing the ISO.
 
 | What | Where | When |
 | --- | --- | --- |
-| Release ISO | `https://iso.omarchy.org/omarchy-<version>.iso` | Each release |
-| Edge ISO | `https://nightly.omarchy.org/edge/<version>/omarchy-edge-<version>.iso` | Every night |
-| VM image of edge | `https://nightly.omarchy.org/edge/<version>/omarchy-edge-<version>.qcow2` | Every night |
-| VM image of the latest release | `https://nightly.omarchy.org/stable/<version>/<run>/omarchy-<version>.qcow2` | Once per release |
-| `latest.json` | `https://nightly.omarchy.org/edge/latest.json` and `.../stable/latest.json` | With each nightly build |
+| Release ISO | `https://iso.nomarchy.dev/omarchy-<version>.iso` (primary, nomarchs1) | Each release |
+| Release ISO, second mirror | `https://iso2.nomarchy.dev/omarchy-<version>.iso` | Each release |
 
-Every ISO and every VM image has a `.sha256` file next to it. The release ISO also has a `.sig` file. Each VM image has an `unpacked/` folder next to it.
+Every release ISO has a `.sig` and a `.sha256` file next to it, on both mirrors. A published ISO is never replaced: a rebuilt release gets a new version.
 
-On nightly.omarchy.org, a published file is never replaced. Only `latest.json` changes. It is written last, after every file of the version has been fetched back through the CDN and compared.
-
-## The nightly build
-
-`.github/workflows/nightly-build.yml` runs every night for two channels:
-
-- `edge`: builds the ISO from the edge channel: the edge packages and mirrors, and the edge builds of Omarchy (`omarchy-dev`).
-- `stable`: uses the latest release. The latest release of omacom/omarchy determines the version. The ISO comes from iso.omarchy.org and is used only if its signature matches the release key. A scheduled run skips a release that is already published. A manual run builds it again.
-
-Each ISO goes through the same install test that runs for pull requests: an unattended install, then a boot of the installed system. `test/vm-image/vm-seal` then turns the installed disk into a VM image, and `test/vm-image/vm-verify` boots that image and checks it. Nothing is published unless every check passes.
-
-A separate job publishes. It is the only job with the bucket's key, and it runs only on `quattro`. To try a change, run the workflow manually on a branch. That run builds and checks everything and publishes nothing.
-
-`test/vm-image/nightly-plan` decides which channels a run builds and where they are published. `test/vm-image/nightly-layout` lays out the files and writes `latest.json`. `test/unit/nightly-test.sh` tests both.
-
-## latest.json
-
-| Field | What it is |
-| --- | --- |
-| `version` | Edge: the build's date and run number, `2026.10.09.431`. Stable: the release, `4.0.4`. |
-| `channel` | `edge` or `stable`. |
-| `built_at` | When this file was written, after the image passed its checks. UTC, `2026-10-09T18:02:35Z`. |
-| `url` | The ISO that was installed. Edge: on nightly.omarchy.org. Stable: the release ISO on iso.omarchy.org. |
-| `sha256`, `size` | The ISO's SHA-256 and its size in bytes. |
-| `iso_commit` | The omarchy-iso commit the nightly build ran from. |
-| `omarchy_version` | The version of the Omarchy package in the image. |
-| `omarchy_commit` | Edge: the omarchy commit that package was built from. Stable: empty. |
-| `kernel` | The image's kernel release, as reported by `uname -r`. |
-| `vm.url`, `vm.sha256`, `vm.size` | The VM image: its URL, SHA-256 and size in bytes. |
-| `vm.unpacked` | The URL of the image's `unpacked/` folder, ending in `/`. |
-| `vm.unpacked_files` | Every file in that folder. |
-| `vm.user`, `vm.password` | The account for the desktop and `sudo`. |
-| `vm.ssh` | SSH authentication: keys only. Password authentication is off. |
-
-The version is also in the edge ISO's file name.
-
-## VM images
-
-VM images are for testing. Users download the release ISO from iso.omarchy.org.
-
-A VM image is Omarchy already installed, as one `.qcow2` file. There is an image of the edge channel, rebuilt every night, and an image of the latest release. Every boot is a new machine, with a new machine ID and new SSH host keys.
-
-The user is `omarchy` and the password is `omarchy`. SSH takes keys only.
-
-### Boot the image by itself
-
-The image boots through UEFI with no other file. Run these commands on a Linux machine with QEMU, read and write access to `/dev/kvm`, `curl` and `jq`:
-
-```bash
-latest=https://nightly.omarchy.org/edge/latest.json    # or .../stable/latest.json
-image=$(curl -fsSL "$latest" | jq -r .vm.url)
-curl -fLO "$image"
-curl -fsSLO "$image.sha256"
-sha256sum -c "${image##*/}.sha256"
-
-cp /usr/share/edk2/x64/OVMF_VARS.4m.fd vars.fd
-qemu-system-x86_64 -enable-kvm -cpu host -smp 4 -m 4G \
-  -drive if=pflash,format=raw,readonly=on,file=/usr/share/edk2/x64/OVMF_CODE.4m.fd \
-  -drive if=pflash,format=raw,file=vars.fd \
-  -drive file="${image##*/}",if=virtio,snapshot=on \
-  -device virtio-vga
-```
-
-The firmware paths are Arch's. `snapshot=on` keeps the downloaded image unchanged. The image is a 4 to 5 GB download.
-
-### Boot it faster, with SSH
-
-The `unpacked/` folder next to each image holds what a direct boot needs:
-
-| File | What it is |
-| --- | --- |
-| `vmlinuz`, `initrd`, `cmdline` | The image's own kernel, initramfs and kernel arguments. |
-| `vm-boot` | A script that boots the image directly into its kernel and gives it an SSH key. |
-| `SHA256SUMS` | Checksums of the files above. |
-
-A direct boot skips the firmware and the boot loader: SSH answers after about 6 seconds instead of about 20. Download the folder next to the image, then run `vm-boot`. It also needs `qemu-img` and `ssh`:
-
-```bash
-unpacked=$(curl -fsSL "$latest" | jq -r .vm.unpacked)
-for file in $(curl -fsSL "$latest" | jq -r '.vm.unpacked_files[]'); do curl -fsSLO "$unpacked$file"; done
-sha256sum -c SHA256SUMS
-chmod +x vm-boot
-
-./vm-boot "${image##*/}"             # boots, prints how to log in, runs until Ctrl-C
-./vm-boot "${image##*/}" uname -r    # boots, runs the command over SSH, powers off
-```
-
-`vm-boot` makes a new SSH key for each boot. It runs the machine on an overlay under `/var/tmp`, so the downloaded image is never changed, and deletes the overlay on exit. Set `VM_STATE_DIR` to put the overlay somewhere else.
-
-To get the URL of the edge ISO, run `jq -r .url` on the same `latest.json`.
+There are no nightly builds yet. They come with Nomarchy's CI.
 
 ## Autoinstall
 
@@ -288,7 +196,7 @@ Artifacts — screenshots, the fixtured/staged/final `limine.conf`, the reset ty
 
 The evidence folder gets `report.md`, the update's output, and a picture of the desktop before and after.
 
-Pass `--release-iso` to `test/integration` when the ISO is a shipped release rather than a build of this tree. The install is then not held to what only this tree's installer does: a first boot that runs the `ConditionNeedsUpdate=` units, as the 4.0.6 ISO does, is noted instead of failing the install. The "Upgrade test" workflow and the nightly `stable` image pass it.
+Pass `--release-iso` to `test/integration` when the ISO is a shipped release rather than a build of this tree. The install is then not held to what only this tree's installer does: a first boot that runs the `ConditionNeedsUpdate=` units, as the 4.0.6 ISO does, is noted instead of failing the install. The "Upgrade test" workflow passes it.
 
 The "Upgrade test" workflow does both steps from a release's ISO. Start it by hand, from the latest release to edge by default:
 
@@ -298,17 +206,25 @@ gh workflow run upgrade-test.yml -f to=edge
 
 It only runs when started. When the branch it ran on has a pull request, the result is posted there as one comment and updated in place on later runs.
 
-## Signing the ISO
+## Releasing the ISO
 
-Run `./bin/omarchy-iso-sign [release/omarchy.iso]`. The signing key is retrieved from the shared Omarchy vault with the 1Password CLI.
+Release ISOs are built on the maintainer's workstation and signed on nomarchs1, the only machine that holds the Nomarchy signing key.
 
-## Uploading the ISO
+Run `./bin/omarchy-iso-release VERSION`. It builds the ISO (skip that with `--no-make` to release the newest build in `release/`), copies it to `release/omarchy-VERSION.iso` and writes `release/omarchy-VERSION.iso.sha256` beside it. Add `--rc` to release an RC build: an unnumbered version becomes `omarchy-VERSION-rc.iso`, a numbered one such as `4.1.0rc2` keeps its own name.
 
-Run `./bin/omarchy-iso-upload [release/omarchy.iso]`. This requires rclone configuration (`rclone config`). The `.sig` and `.sha256` sidecars go up with the ISO when they exist beside it.
+It signs and uploads nothing. It ends by printing the commands that publish the ISO:
 
-## Full release of the ISO
+```bash
+ssh -p 2022 <user>@nomarchs1.nomarchy.dev mkdir -p /tmp/nomarchy-iso-inbox
+scp -P 2022 release/omarchy-VERSION.iso release/omarchy-VERSION.iso.sha256 <user>@nomarchs1.nomarchy.dev:/tmp/nomarchy-iso-inbox/
+# on nomarchs1, signing key unlocked:
+sudo nomarchy-publish-iso /tmp/nomarchy-iso-inbox/omarchy-VERSION.iso
+rm -rf /tmp/nomarchy-iso-inbox
+```
 
-Run `./bin/omarchy-iso-release VERSION` to create, test, sign, and upload the ISO in one flow. Add `--rc` to release an RC build instead.
+Set `NOMARCHY_ISO_SSH=user@nomarchs1.nomarchy.dev` to have the commands printed with your login instead of `<user>`.
+
+`nomarchy-publish-iso` checks the ISO against its checksum, signs it, verifies the signature and puts the ISO, `.sig` and `.sha256` on https://iso.nomarchy.dev/ and https://iso2.nomarchy.dev/. The server side, including installing the script, is step 8 of `nomarchs1/veroeffentlichen.md` in the private hosting repository (nomarchs/hosting).
 
 ## LUKS calibration during live boot
 
