@@ -514,7 +514,6 @@ class RegisterLimineEfiEntryTest(unittest.TestCase):
         (esp / "EFI" / "BOOT" / "BOOTX64.EFI").write_bytes(b"MZ")
         errors = []
         with mock.patch.dict(os.environ, {"FAKE_NO_EFIVARS": "1"}), \
-                mock.patch.object(phases_impl.platform, "machine", return_value="x86_64"), \
                 mock.patch.object(phases_impl, "error", errors.append):
             phases_impl._validate_uefi_boot_routes(esp, loader=LOADER, fallback_is_ours=True)
             self.assertEqual(len(errors), 1)

@@ -15,8 +15,8 @@ from orchestrator import phases_impl as phases  # noqa: E402
 # The layout limine-entry-tool and limine-snapper-sync write.
 LINUX_ENTRY = """/+Omarchy
 comment: Omarchy
-  //linux-aarch64
-  comment: kernel-id=linux-aarch64
+  //linux
+  comment: kernel-id=linux
   protocol: linux
   module_path: boot():/machine/7.2/initramfs#abcd
   path: boot():/machine/7.2/vmlinuz#abcd
@@ -25,7 +25,7 @@ comment: Omarchy
 SNAPSHOTS = """
      //Snapshots
      ///1 | 2026-10-01 00:00:00
-     ////linux-aarch64
+     ////linux
      protocol: linux
      module_path: boot():/machine/limine_history/initramfs#abcd
      path: boot():/machine/limine_history/vmlinuz#abcd
@@ -39,7 +39,7 @@ class BootValidationTest(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
         self.ctx = types.SimpleNamespace(
-            target=self.root, omarchy_install={"storage": {"kernel": "linux-aarch64"}},
+            target=self.root, omarchy_install={"storage": {"kernel": "linux"}},
             user_configuration={}, encrypt=False, is_protected=False, defer_provisioning=False,
         )
         self.write("boot/limine.conf", LINUX_ENTRY)
@@ -49,11 +49,9 @@ class BootValidationTest(unittest.TestCase):
         self.write("boot/EFI/limine/limine_x64.efi", "bootloader")
         self.write("boot/machine/7.2/vmlinuz", "kernel")
         self.write("boot/machine/7.2/initramfs", "initramfs")
-        self.write("usr/lib/modules/7.2/pkgbase", "linux-aarch64\n")
+        self.write("usr/lib/modules/7.2/pkgbase", "linux\n")
         self.write("usr/lib/modules/7.2/build/include/config/kernel.release", "7.2\n")
         for patch in (
-            # The fixtures are x86_64 ones; the Limine binary checked follows the host.
-            mock.patch.object(phases.platform, "machine", return_value="x86_64"),
             mock.patch.object(phases, "_assert_boot_hooks_restored"),
             mock.patch.object(phases.arch, "has_uefi", return_value=True, create=True),
             mock.patch.object(phases, "_read_efibootmgr", return_value={"entries": {"0001": "Limine"}}),
@@ -68,14 +66,14 @@ class BootValidationTest(unittest.TestCase):
         return path
 
     def disable_uki(self):
-        self.write("etc/limine-entry-tool.d/zz-omarchy-dgx-spark.conf", "ENABLE_UKI=no\n")
+        self.write("etc/limine-entry-tool.d/zz-omarchy-hardware.conf", "ENABLE_UKI=no\n")
 
     def test_disabled_uki_accepts_kernel_and_initramfs_without_uki(self):
         self.disable_uki()
         phases.validate_boot(self.ctx)
 
     def test_default_uki_requires_nonempty_uki(self):
-        uki = self.write("boot/EFI/Linux/omarchy_linux-aarch64.efi", "UKI")
+        uki = self.write("boot/EFI/Linux/omarchy_linux.efi", "UKI")
         phases.validate_boot(self.ctx)
         uki.write_bytes(b"")
         with self.assertRaisesRegex(RuntimeError, "missing or empty"):
@@ -86,14 +84,14 @@ class BootValidationTest(unittest.TestCase):
         self.write("etc/default/limine", 'CUSTOM_UKI_NAME=omarchy\nENABLE_UKI="yes"\n')
         with self.assertRaisesRegex(RuntimeError, "missing or empty"):
             phases.validate_boot(self.ctx)
-        self.write("boot/EFI/Linux/omarchy_linux-aarch64.efi", "UKI")
+        self.write("boot/EFI/Linux/omarchy_linux.efi", "UKI")
         phases.validate_boot(self.ctx)
 
     def test_disabled_uki_reads_each_kernel_entry_apart_from_snapshots(self):
         self.disable_uki()
         self.write("boot/machine/limine_history/vmlinuz", "kernel")
         self.write("boot/machine/limine_history/initramfs", "initramfs")
-        second = LINUX_ENTRY.split("\n", 2)[2].replace("linux-aarch64", "linux-other")
+        second = LINUX_ENTRY.split("\n", 2)[2].replace("linux\n", "linux-other\n", 2)
         self.write("boot/limine.conf", LINUX_ENTRY + second + SNAPSHOTS)
         phases.validate_boot(self.ctx)
         # A snapshot's kernel does not stand in for a missing current kernel.
