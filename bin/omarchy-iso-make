@@ -3,7 +3,6 @@
 set -e
 
 NO_CACHE=""
-KEEP_PKG_CACHE=""
 LOCAL_OMARCHY_PATH=""
 LOCAL_PKGS_PATH=""
 OMARCHY_ARCH="${OMARCHY_ARCH:-x86_64}"
@@ -47,10 +46,6 @@ while [[ $# -gt 0 ]]; do
     NO_CACHE=1
     shift
     ;;
-  --keep-pkg-cache)
-    KEEP_PKG_CACHE=1
-    shift
-    ;;
   --no-boot-offer)
     NO_BOOT_OFFER=1
     shift
@@ -92,7 +87,7 @@ while [[ $# -gt 0 ]]; do
     ;;
   *)
     echo "Unknown option: $1"
-    echo "Usage: $0 [--no-cache] [--keep-pkg-cache] [--no-boot-offer] [--debug] [--edge] [--dev|--rc] [--local-source <omarchy-checkout> <pkgs-checkout>]"
+    echo "Usage: $0 [--no-cache] [--no-boot-offer] [--debug] [--edge] [--dev|--rc] [--local-source <omarchy-checkout> <pkgs-checkout>]"
     echo "       $0 --arch aarch64 [--edge|--rc] [--package-dir DIR] [--dev-ssh <pubkey>] [--local-source <omarchy-checkout> <pkgs-checkout>] [...]"
     exit 1
     ;;
@@ -181,12 +176,6 @@ lint_file_permissions() {
 
 lint_file_permissions
 
-# Purging the host package cache needs interactive sudo; --keep-pkg-cache
-# skips it so unattended builds (test rigs, agents) can run without a prompt.
-# aarch64 builds never touch the host cache (see below), so nothing to purge.
-if [[ -z $KEEP_PKG_CACHE && $OMARCHY_ARCH == x86_64 ]]; then
-  sudo rm -rf /var/cache/pacman/pkg/*
-fi
 git submodule update --init --recursive --jobs=8
 
 BUILD_SCRIPT="builder/build-iso.sh"
@@ -235,11 +224,10 @@ if [[ -n $N1X_DEV_SSH_KEY ]]; then
   DOCKER_ARGS+=(-v "$N1X_DEV_SSH_KEY:/dev-ssh/authorized_keys:ro")
 fi
 
-# The host pacman cache belongs to the host architecture; sharing it with an
-# aarch64 container would leak foreign packages into the offline mirror.
-if [[ $OMARCHY_ARCH == x86_64 && -d /var/cache/pacman/pkg ]]; then
-  DOCKER_ARGS+=(-v "/var/cache/pacman/pkg:/var/cache/pacman/pkg")
-fi
+# The host's pacman cache is not shared with the build container. A host that
+# takes a package from another repository than the build (Omarchy's [omarchy]
+# ahead of Arch's, say) caches it under the same file name, and the build then
+# rejects it against its own database and deletes it from the host.
 
 # Mount the build cache directory where packages are downloaded. Channels and
 # architectures use different package snapshots and must never share an
