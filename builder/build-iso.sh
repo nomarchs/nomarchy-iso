@@ -325,9 +325,8 @@ if [[ -d /omarchy-source && -d /omarchy-pkgs ]]; then
   bash /builder/build-omarchy-packages.sh "$offline_mirror_dir"
   LOCAL_OMARCHY_BUILD=1
   # A rebuild of the same revision produces the same filename with different
-  # bytes. pacman consults /var/cache/pacman/pkg (the host's cache, kept across
-  # --keep-pkg-cache builds) before the mirror, and a stale copy from an
-  # earlier build fails the checksum against the mirror's fresh db.
+  # bytes. pacman consults /var/cache/pacman/pkg before the mirror, and a stale
+  # copy from an earlier build fails the checksum against the mirror's fresh db.
   for local_package_name in \
     "$OMARCHY_RUNTIME_PACKAGE" "$OMARCHY_SETTINGS_PACKAGE" "$OMARCHY_NVIM_PACKAGE"; do
     rm -f /var/cache/pacman/pkg/"$local_package_name"-*.pkg.tar.zst{,.sig}
