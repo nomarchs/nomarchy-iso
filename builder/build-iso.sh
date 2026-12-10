@@ -5,7 +5,7 @@ set -e
 OMARCHY_ISO_REF="${OMARCHY_ISO_REF:-quattro}"
 OMARCHY_MIRROR="${OMARCHY_MIRROR:-stable}"
 OMARCHY_ARCH="${OMARCHY_ARCH:-x86_64}"
-OMARCHY_KERNEL="${OMARCHY_KERNEL:-linux-omarchy}"
+OMARCHY_KERNEL="${OMARCHY_KERNEL:-linux}"
 # profiledef.sh reads both in the mkarchiso environment.
 export OMARCHY_ARCH OMARCHY_KERNEL
 
@@ -365,17 +365,18 @@ fi
 live_packages_file="$build_cache_dir/packages.$OMARCHY_ARCH"
 printf '%s\n' "${arch_packages[@]}" >> "$live_packages_file"
 
-# The live ISO boots linux-omarchy, or linux-t2 on a Mac, so stock linux is a
-# kernel nobody boots: ~147MB of ISO, plus its own archiso initramfs.
+# releng's broadcom-wl is a prebuilt Wi-Fi module for stock linux. The install
+# is entirely offline and the live environment needs no Wi-Fi driver, so it is
+# dropped. Stock linux is the x86_64 live kernel and stays; an image that boots
+# another kernel (aarch64) drops it too, as nothing boots it there: ~147MB of
+# ISO, plus its own archiso initramfs. broadcom-wl hard-depends on linux, so
+# both go together.
 #
-# It cannot just be deleted — releng's broadcom-wl hard-depends on it, and it is
-# the only releng package that does, so pacman would drag the kernel straight back
-# in. broadcom-wl is a prebuilt module for stock linux and cannot load on the
-# kernel we boot, so it has done nothing since we started booting T2 anyway. The
-# install is entirely offline and the live environment needs no Wi-Fi driver.
-#
-# Anchored so linux-omarchy, linux-t2 and linux-firmware are untouched.
-sed -i -E '/^(linux|broadcom-wl)$/d' "$live_packages_file"
+# Anchored so linux-t2 and linux-firmware are untouched.
+sed -i -E '/^broadcom-wl$/d' "$live_packages_file"
+if [[ $OMARCHY_KERNEL != linux ]]; then
+  sed -i -E '/^linux$/d' "$live_packages_file"
+fi
 
 # Build the offline mirror: everything pacstrap might want during the target
 # install. With --local-source, the omarchy* packages we just built are
