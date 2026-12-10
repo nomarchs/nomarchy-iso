@@ -1,7 +1,5 @@
 # Omarchy ISO
 
-[![Nightly ISO Build](https://github.com/omacom/omarchy-iso/actions/workflows/nightly-build.yml/badge.svg?branch=quattro&event=schedule)](https://github.com/omacom/omarchy-iso/actions/workflows/nightly-build.yml?query=branch%3Aquattro+event%3Aschedule)
-
 The Omarchy ISO is the only supported way to install Omarchy. It ships the Omarchy Configurator, writes a pre-built Arch Linux + Omarchy root image (a zstd-compressed btrfs partition image) onto the target with `zstdcat | dd`, gives it a fresh filesystem id and grows it to the partition, installs the per-machine packages (audio firmware, and a kernel the image lacks) from the bundled mirror, runs target system setup in the chroot, creates the user, and runs `omarchy-provision-user` for that user.
 
 ## Get Omarchy
@@ -40,9 +38,9 @@ The output must say `Good signature from "Nomarchy Signing Key <signing@nomarchy
 
 ### More in the manual
 
-- [Getting started](https://omarchy.org/manual/getting-started/): the install step by step, installing for another owner, and installing without encryption.
-- [Dual-boot install](https://omarchy.org/manual/dual-boot-install/): install Omarchy in the free space of a drive, beside Windows or another OS.
-- [Unattended installs](https://omarchy.org/manual/unattended-installs/): let the ISO install itself from a configuration on a second drive, with no keyboard and no wizard.
+- [Getting started](https://github.com/nomarchs/nomarchy/blob/main/manual/02-getting-started.md): the install step by step, installing for another owner, and installing without encryption.
+- [Dual-boot install](https://github.com/nomarchs/nomarchy/blob/main/manual/50-dual-boot-install.md): install Omarchy in the free space of a drive, beside Windows or another OS.
+- [Unattended installs](https://github.com/nomarchs/nomarchy/blob/main/manual/51-unattended-installs.md): let the ISO install itself from a configuration on a second drive, with no keyboard and no wizard.
 
 # For maintainers
 
@@ -153,7 +151,7 @@ To get the URL of the edge ISO, run `jq -r .url` on the same `latest.json`.
 
 ## Autoinstall
 
-The [manual's page](https://omarchy.org/manual/unattended-installs/) is the one for users; this is the same feature in full.
+The [manual's page](https://github.com/nomarchs/nomarchy/blob/main/manual/51-unattended-installs.md) is the one for users; this is the same feature in full.
 
 The shipped ISO installs itself with no keyboard when it finds its configuration on a second drive. Attach a drive labeled `cidata` alongside the ISO and the installer copies the config off it and skips the configurator; with no such drive, nothing changes and the wizard runs as usual. No rebuild, no extra boot entry.
 
