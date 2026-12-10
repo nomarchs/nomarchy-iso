@@ -28,11 +28,11 @@ class KernelSelectionTest(unittest.TestCase):
         probe = re.search(r"^detect_kernel\(\) \{\n.*?^\}", configurator, re.M | re.S)
         self.assertIsNotNone(probe)
         cases = [
-            ("00:02.0 VGA compatible controller [0300]: Intel [8086:b080]", "linux-omarchy"),
-            ("00:01.0 Ethernet controller [0200]: Apple [106b:2001]", "linux-omarchy"),
+            ("00:02.0 VGA compatible controller [0300]: Intel [8086:b080]", "linux"),
+            ("00:01.0 Ethernet controller [0200]: Apple [106b:2001]", "linux"),
             ("04:00.0 Mass storage controller [0180]: Apple [106b:1801]", "linux-t2"),
             ("04:00.0 Mass storage controller [0180]: Apple [106b:1802]", "linux-t2"),
-            ("", "linux-omarchy"),
+            ("", "linux"),
         ]
         for devices, expected in cases:
             with self.subTest(devices=devices):
@@ -46,8 +46,8 @@ class KernelSelectionTest(unittest.TestCase):
 
     def test_unattended_kernel_default_uses_pci_hardware(self):
         for vendor, device, expected in [
-            ("0x8086", "0xb080", "linux-omarchy"),
-            ("0x106b", "0x2001", "linux-omarchy"),
+            ("0x8086", "0xb080", "linux"),
+            ("0x106b", "0x2001", "linux"),
             ("0x106b", "0x1801", "linux-t2"),
             ("0x106b", "0x1802", "linux-t2"),
         ]:
@@ -59,7 +59,7 @@ class KernelSelectionTest(unittest.TestCase):
                 (slot / "device").write_text(device + "\n")
                 self.assertEqual(context._default_kernel(pci), expected)
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertEqual(context._default_kernel(Path(tmp)), "linux-omarchy")
+            self.assertEqual(context._default_kernel(Path(tmp)), "linux")
 
     def test_context_passes_effective_kernels_to_archinstall(self):
         for config, default, expected in [
