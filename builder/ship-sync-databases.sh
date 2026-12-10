@@ -6,7 +6,7 @@
 # pacstrap syncs only the repositories of the config it is given, and the image
 # is pacstrapped from the offline mirror, so on its own the image's sync
 # directory holds offline.db and nothing else. The installed system's
-# pacman.conf names [core], [extra], [omarchy] and the rest, and with no index
+# pacman.conf names [core], [extra], [nomarchy] and the rest, and with no index
 # for any of them every `pacman -S` fails with "target not found" until the
 # first -Syu. First run only offers that update when something is out of date,
 # and on current media nothing is, so the machine cannot install software until
@@ -53,11 +53,17 @@ for repo in "${repos[@]}"; do
   shipped+=("$repo")
 done
 
-for required in core extra omarchy; do
+for required in core extra; do
   if [[ ! -f $sync_dir/$required.db ]]; then
     echo "ERROR: no $required.db in $source_dir to ship in the image" >&2
     exit 1
   fi
 done
+# The runtime's own repository: [nomarchy] on x86_64, Omarchy's [omarchy] on
+# aarch64.
+if [[ ! -f $sync_dir/nomarchy.db && ! -f $sync_dir/omarchy.db ]]; then
+  echo "ERROR: no nomarchy.db or omarchy.db in $source_dir to ship in the image" >&2
+  exit 1
+fi
 
 echo "Shipping package indexes in the image: ${shipped[*]}"
