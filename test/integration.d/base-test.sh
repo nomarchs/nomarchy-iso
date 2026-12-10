@@ -76,8 +76,7 @@ TYPE_LAYOUT=$KB_LAYOUT
 
 # Every setting that changes what is installed names the base folder, so
 # --reuse-base never boots an install made another way; with the defaults
-# it is the plain name, which the nightly and upgrade workflows look for.
-# install-test.yml's "Report times" step names it the same way.
+# it is the plain name.
 BASE_DIR="$ROOT/test-runs/$(basename "$ISO" .iso)-integration"
 if [[ $FIRMWARE == bios ]]; then
   BASE_DIR+="-bios"
