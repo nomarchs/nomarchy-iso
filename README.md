@@ -185,26 +185,18 @@ The first scenario is `factory-reset`: it proves `omarchy-system-factory-reset` 
 
 Artifacts — screenshots, the fixtured/staged/final `limine.conf`, the reset typescript, and the factory-reset log — land under `test-runs/<iso>-integration/runs/<timestamp>-<scenario>/`, and `--no-preview` skips the `imv` review just like the acceptance harness.
 
-## Upgrade testing
+## Update testing
 
-`test/upgrade-test` checks what an existing user gets. It takes an installed system, moves it to another channel with `omarchy-channel-set`, reboots it, and checks what came back: the update's exit status, skipped migrations, that the reboot comes back by itself into an installed kernel, failed units, the desktop, the user's wallpaper and the boot menu.
-
-```bash
-./test/integration release/omarchy.iso boot                                # installs once, leaves the installed disk
-./test/upgrade-test test-runs/omarchy-integration edge upgrade-evidence    # edge or rc
-```
-
-The evidence folder gets `report.md`, the update's output, and a picture of the desktop before and after.
-
-Pass `--release-iso` to `test/integration` when the ISO is a shipped release rather than a build of this tree. The install is then not held to what only this tree's installer does: a first boot that runs the `ConditionNeedsUpdate=` units, as the 4.0.6 ISO does, is noted instead of failing the install. The "Upgrade test" workflow passes it.
-
-The "Upgrade test" workflow does both steps from a release's ISO. Start it by hand, from the latest release to edge by default:
+`test/upgrade-test` checks what an existing user gets. It takes an installed system, updates it from `[nomarchy]` with `omarchy update` the way a user would, reboots it, and checks what came back: the update's exit status, skipped migrations, that the reboot comes back by itself into an installed kernel, the channel (`stable`), failed units, the desktop, the user's wallpaper and the boot menu.
 
 ```bash
-gh workflow run upgrade-test.yml -f to=edge
+./test/integration release/omarchy.iso boot                          # installs once, leaves the installed disk
+./test/upgrade-test test-runs/omarchy-integration update-evidence    # updates that install
 ```
 
-It only runs when started. When the branch it ran on has a pull request, the result is posted there as one comment and updated in place on later runs.
+The install has to be older than the `omarchy` package the repository publishes, or there is nothing to update and the test says so without running. `REPO_URL` (default `https://pkgs1.nomarchy.dev/nomarchy`) names the repository it asks. The evidence folder gets `report.md`, the update's output, and a picture of the desktop before and after.
+
+Pass `--release-iso` to `test/integration` when the ISO is a shipped release rather than a build of this tree. The install is then not held to what only this tree's installer does: a first boot that runs the `ConditionNeedsUpdate=` units, as the 4.0.6 ISO does, is noted instead of failing the install.
 
 ## Releasing the ISO
 
