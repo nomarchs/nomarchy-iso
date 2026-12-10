@@ -803,7 +803,7 @@ render_failure() {
   blank_line
   render_failure_log_tail "$(media_diagnosis_rows "$media_diagnosis")"
   blank_line
-  center "${DIM}$(t failure.help https://omarchy.org/discord)${RESET}" "$CONTENT_WIDTH"
+  center "${DIM}$(t failure.help https://github.com/nomarchs/nomarchy/discussions)${RESET}" "$CONTENT_WIDTH"
   blank_line
 }
 
