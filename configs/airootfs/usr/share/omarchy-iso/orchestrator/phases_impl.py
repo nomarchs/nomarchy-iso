@@ -2617,20 +2617,6 @@ def _prebuilt_uki_keymap_stale(target: Path) -> str:
     return chosen if chosen and chosen != baked else ""
 
 
-def _is_apple_t2_hardware() -> bool:
-    """Only Apple T2 Macs need the linux-t2 kernel. Everywhere else its
-    mkinitcpio preset is dropped, so the boot step does not build and register
-    an initramfs and a UKI for a second kernel."""
-    try:
-        result = subprocess.run(
-            ["dmidecode", "-s", "system-manufacturer"],
-            capture_output=True, text=True, check=True
-        )
-        return "apple" in result.stdout.strip().lower()
-    except (subprocess.CalledProcessError, FileNotFoundError):
-        return False
-
-
 INITRAMFS_MODULES_CONF = "zz-omarchy-kernel-modules.conf"
 
 
@@ -2690,14 +2676,7 @@ def finalize_limine_boot(ctx: InstallContext) -> None:
     if not (ctx.target / "usr" / "bin" / "limine-update").exists():
         raise RuntimeError("/usr/bin/limine-update missing in target")
 
-    # Skip the linux-t2 mkinitcpio work on machines that did not select it.
     selected_kernels = ctx.user_configuration.get("kernels") or []
-    if "linux-t2" not in selected_kernels and not _is_apple_t2_hardware():
-        for preset in ("linux-t2.preset",):
-            path = ctx.target / "etc" / "mkinitcpio.d" / preset
-            if path.exists():
-                path.unlink()
-                info(f"› not Apple T2 hardware: skipped {preset}")
 
     default_limine = ctx.target / "etc" / "default" / "limine"
     if not default_limine.exists():

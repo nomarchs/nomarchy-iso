@@ -232,14 +232,6 @@ def _default_kernel(pci_devices: Path = Path("/sys/bus/pci/devices"), platform_k
     platform_kernel = iso_kernel() if platform_kernel is None else platform_kernel
     if platform_kernel:
         return platform_kernel
-    for device in pci_devices.glob("*"):
-        try:
-            vendor = (device / "vendor").read_text().strip().lower()
-            device_id = (device / "device").read_text().strip().lower()
-        except OSError:
-            continue
-        if vendor == "0x106b" and device_id in {"0x1801", "0x1802"}:
-            return "linux-t2"
     return "linux"
 
 

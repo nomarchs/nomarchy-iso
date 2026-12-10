@@ -3,13 +3,12 @@
 # The N1x recovery entry boots the hardware probe that only an aarch64 image
 # can run, so it stays in that image's menu and leaves the x86_64 one.
 #
-# Only an x86_64 image picks its live kernel at boot: linux-t2 on a Mac,
-# %KERNEL% everywhere else. An aarch64 image has no linux-t2, so it drops that
-# choice and its entries name %KERNEL% outright. Ventoy boots an ISO by
+# An x86_64 image sets its live kernel in a block of its own; an aarch64 image
+# drops that block and its entries name %KERNEL% outright. Ventoy boots an ISO by
 # hooking the initramfs it finds by literal path in grub.cfg; given
 # initramfs-${live_kernel}.img it hooks nothing, and the live system can't find
 # the ISO on the stick. So an x86_64 entry loads its initramfs through
-# live_initrd, which names both in full.
+# live_initrd, which names it in full.
 configure_grub_platform() {
   local config=$1
   local arch=${2:-}

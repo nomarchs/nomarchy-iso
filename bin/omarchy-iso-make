@@ -101,8 +101,8 @@ if [[ -n $LOCAL_OMARCHY_PATH ]]; then
   LOCAL_PKGS_PATH=$(realpath "$LOCAL_PKGS_PATH")
 fi
 
-# Architecture selection. x86_64 boots Arch's linux live and also carries
-# linux-t2 for Macs; aarch64 boots linux-omarchy. aarch64 builds run in a pinned
+# Architecture selection. x86_64 boots Arch's linux live; aarch64 boots
+# linux-omarchy. aarch64 builds run in a pinned
 # Arch Linux ARM container against Omarchy's aarch64 repository and its mirror
 # of Arch Linux ARM in the build's channel, stable unless --rc or --edge says
 # otherwise, as on x86_64, and make one image for every board, on the

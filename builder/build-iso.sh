@@ -211,8 +211,7 @@ else
   : > "$build_cache_dir/airootfs/root/omarchy_kernel"
 fi
 
-# The live kernel's archiso initramfs. x86_64 also keeps linux-t2's, which
-# GRUB boots on a Mac (configs/grub/grub.cfg).
+# The live kernel's archiso initramfs.
 cp "/builder/${OMARCHY_KERNEL}.preset" "$build_cache_dir/airootfs/etc/mkinitcpio.d/${OMARCHY_KERNEL}.preset"
 
 # Architecture overlay on the shared profile: live kernel, initramfs hooks,
@@ -226,7 +225,7 @@ if [[ $OMARCHY_ARCH == aarch64 ]]; then
     sed -i "\\|^${escaped_package}$|d" "$build_cache_dir/packages.aarch64"
   done
   rm -f "$build_cache_dir/packages.x86_64"
-  rm -f "$build_cache_dir/airootfs/etc/mkinitcpio.d/linux.preset" "$build_cache_dir/airootfs/etc/mkinitcpio.d/linux-t2.preset"
+  rm -f "$build_cache_dir/airootfs/etc/mkinitcpio.d/linux.preset"
   # Drops the x86-only microcode/memdisk hooks and adds the Tegra/MediaTek
   # I2C-HID keyboard modules.
   configure_archiso_aarch64_mkinitcpio "$build_cache_dir/airootfs/etc/mkinitcpio.conf.d/archiso.conf"
@@ -359,8 +358,7 @@ if [[ $OMARCHY_ARCH == aarch64 ]]; then
   # saves a laptop's signed firmware from Windows with qcom-firmware-extract.
   arch_packages=("$OMARCHY_KERNEL" archlinuxarm-keyring git gum jq openssl openssh pciutils plymouth ttfx terminus-font tzupdate omarchy-keyring "$OMARCHY_SETTINGS_PACKAGE" lvm2 cryptsetup parted systemd-ukify linux-firmware-qcom qcom-firmware-extract python)
 else
-  # linux-t2 is the live kernel on a Mac (configs/grub/grub.cfg).
-  arch_packages=("$OMARCHY_KERNEL" linux-t2 git gum jq openssl plymouth ttfx terminus-font tzupdate omarchy-keyring "$OMARCHY_SETTINGS_PACKAGE" lvm2 cryptsetup parted)
+  arch_packages=("$OMARCHY_KERNEL" git gum jq openssl plymouth ttfx terminus-font tzupdate omarchy-keyring "$OMARCHY_SETTINGS_PACKAGE" lvm2 cryptsetup parted)
 fi
 live_packages_file="$build_cache_dir/packages.$OMARCHY_ARCH"
 printf '%s\n' "${arch_packages[@]}" >> "$live_packages_file"
@@ -372,7 +370,7 @@ printf '%s\n' "${arch_packages[@]}" >> "$live_packages_file"
 # ISO, plus its own archiso initramfs. broadcom-wl hard-depends on linux, so
 # both go together.
 #
-# Anchored so linux-t2 and linux-firmware are untouched.
+# Anchored so linux-firmware is untouched.
 sed -i -E '/^broadcom-wl$/d' "$live_packages_file"
 if [[ $OMARCHY_KERNEL != linux ]]; then
   sed -i -E '/^linux$/d' "$live_packages_file"
@@ -600,9 +598,6 @@ mapfile -t all_packages < <(
 # "target not found". Published Omarchy runtime packages that predate the rename
 # still list it in omarchy-other.packages, so map it here until every channel
 # ships a runtime that names broadcom-wl-dkms itself.
-# apple-bcm-firmware, which arch-mact2 dropped for apple-bcm-firmware-fetcher,
-# is not mapped here: renamed_packages below follows it, into the
-# mirror and into the install scripts that still ask for the old name.
 mapfile -t all_packages < <(
   printf '%s\n' "${all_packages[@]}" |
     sed -e 's/^broadcom-wl$/broadcom-wl-dkms/' |
@@ -709,9 +704,7 @@ fi
 mkdir -p /tmp/offlinedb
 # A package name the lists carry but no repository offers any more makes
 # pacman -Syw fail as a whole ("target not found"), and the offline mirror is
-# never written. Third-party repositories do this without notice: arch-mact2
-# replaced apple-bcm-firmware with apple-bcm-firmware-fetcher (a different
-# mechanism, it conflicts with the old name) while the published omarchy
+# never written. Repositories rename packages without notice while a published
 # package list still names the old one. Sync the databases once, drop the
 # names nothing offers, and warn. A builder cache that still holds the old
 # file hides the failure.
@@ -725,17 +718,14 @@ if (( ${#unresolved[@]} )); then
     pacman --config "$online_pacman_conf" --dbpath /tmp/offlinedb -Sp "$p" >/dev/null 2>&1 || echo "$p"; done)
 fi
 # Dropping a name keeps the build alive but loses whatever needed the package,
-# and the hardware-conditional ones are needed where no VM test looks: the
-# runtime's T2 step asks for apple-bcm-firmware in one pacman -S with linux-t2,
-# its headers, the audio config and t2fanrd, so "target not found" costs a T2
-# Mac all five. A known rename is followed instead: the new name goes
-# into the mirror here, and build-root-image.sh rewrites the old name in the
-# image's install scripts (arch-mact2's package has no provides= for it).
+# and the hardware-conditional ones are needed where no VM test looks: one
+# missing name fails a whole pacman -S of a hardware step. A known rename is
+# followed instead: the new name goes into the mirror here, and
+# build-root-image.sh rewrites the old name in the image's install scripts
+# (for a package without provides= for its old name).
 # Only names nothing offers are looked up, so an entry goes inert by itself
 # once the old name is back or the runtime stops asking for it.
-declare -A renamed_packages=(
-  [apple-bcm-firmware]=apple-bcm-firmware-fetcher
-)
+declare -A renamed_packages=()
 renamed_list="$build_cache_dir/airootfs/usr/share/omarchy-iso/renamed-packages.txt"
 unresolved_list="$build_cache_dir/airootfs/usr/share/omarchy-iso/unresolved-packages.txt"
 rm -f "$renamed_list" "$unresolved_list"

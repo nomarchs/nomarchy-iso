@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # The install scripts in the root image ask pacman for packages by name on the
-# hardware they match (install/hardware/apple/fix-t2.sh and friends), where no
+# hardware they match (install/hardware/nvidia.sh and friends), where no
 # VM test goes, and one unknown name fails the whole `pacman -S` it shares with
 # the others. build-iso.sh knows which names no repository offers any more:
 #
