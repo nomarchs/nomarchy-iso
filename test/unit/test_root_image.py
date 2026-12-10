@@ -414,11 +414,11 @@ class FinishRootImageTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.ctx = types.SimpleNamespace(target=Path(self.tmp.name) / "mnt")
-        self.packages = {"limine", "omarchy-keyring", "omarchy"}
+        self.packages = {"limine", "nomarchy-keyring", "omarchy"}
         self.calls = []
         for patch in (
             mock.patch.object(phases_impl, "_root_image_required_packages",
-                              return_value=["limine", "omarchy-keyring", "omarchy"]),
+                              return_value=["limine", "nomarchy-keyring", "omarchy"]),
             mock.patch.object(phases_impl.arch, "target_package_names", create=True,
                               side_effect=lambda target: self.packages),
             mock.patch.object(phases_impl.subprocess, "run",

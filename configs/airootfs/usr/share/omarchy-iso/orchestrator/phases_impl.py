@@ -214,12 +214,19 @@ def _root_image() -> Path:
 # from the runtime package. Checked right after the image is written so a
 # mismatched image fails here with a clear message instead of three phases
 # later.
-ROOT_IMAGE_REQUIRED_PACKAGES = ("limine", "omarchy-keyring")
+ROOT_IMAGE_REQUIRED_PACKAGES = ("limine",)
+
+
+def _repo_keyring_package() -> str:
+    """The keyring of the runtime's package repository: Nomarchy's on x86_64,
+    Omarchy's on aarch64, which still installs from Omarchy's repositories."""
+    return "omarchy-keyring" if platform.machine() == "aarch64" else "nomarchy-keyring"
 
 
 def _root_image_required_packages() -> list[str]:
     return [
         *ROOT_IMAGE_REQUIRED_PACKAGES,
+        _repo_keyring_package(),
         _omarchy_runtime_package(),
         _omarchy_settings_package(),
         _omarchy_nvim_package(),

@@ -5,6 +5,8 @@ set -e
 OMARCHY_ISO_REF="${OMARCHY_ISO_REF:-quattro}"
 OMARCHY_MIRROR="${OMARCHY_MIRROR:-stable}"
 OMARCHY_ARCH="${OMARCHY_ARCH:-x86_64}"
+# x86_64 has Nomarchy's single channel; only aarch64 picks one.
+[[ $OMARCHY_ARCH != x86_64 ]] || OMARCHY_MIRROR=stable
 OMARCHY_KERNEL="${OMARCHY_KERNEL:-linux}"
 # profiledef.sh reads both in the mkarchiso environment.
 export OMARCHY_ARCH OMARCHY_KERNEL
@@ -44,13 +46,15 @@ case "$OMARCHY_ARCH" in
     ;;
 esac
 
-# Edge, dev, and local-source ISOs install the dev packages explicitly. Those
-# package recipes track the quattro branch. This avoids relying on pacman's
-# provides=omarchy resolution and shows the real package names being tested in
-# the offline mirror and target install. Every other ref, the default quattro
-# build included, installs the published omarchy packages.
-case "$OMARCHY_ISO_REF" in
-  edge|dev|local)
+# On aarch64, edge, dev, and local-source ISOs install the dev packages
+# explicitly. Those package recipes track the quattro branch. This avoids
+# relying on pacman's provides=omarchy resolution and shows the real package
+# names being tested in the offline mirror and target install. Every other
+# ref, the default quattro build included, installs the published omarchy
+# packages. [nomarchy] publishes no -dev builds, so every x86_64 ref, local
+# source included, installs omarchy and omarchy-settings.
+case "$OMARCHY_ARCH:$OMARCHY_ISO_REF" in
+  aarch64:edge|aarch64:dev|aarch64:local)
     : "${OMARCHY_RUNTIME_PACKAGE:=omarchy-dev}"
     : "${OMARCHY_SETTINGS_PACKAGE:=omarchy-settings-dev}"
     ;;
@@ -77,13 +81,15 @@ fi
 
 # Packages installed into the Arch container used to build the ISO.
 pacman-key --init
-# The [core] server of an online configuration: the build channel's Omarchy
-# mirror, which the build container installs its own tools from.
+# The [core] server of an online configuration, which the build container
+# installs its own tools from: Arch's own mirror on x86_64, the build channel's
+# Omarchy mirror of Arch Linux ARM on aarch64.
 channel_core_server() {
-  local server
+  local server expected="Server = https://"*
+  [[ $OMARCHY_ARCH != aarch64 ]] || expected="Server = https://"*"mirror.omarchy.org/"*
   server=$(awk '/^\[core\]$/ { getline server; print server; exit }' "$1")
-  if [[ $server != "Server = https://"*"mirror.omarchy.org/"* ]]; then
-    echo "ERROR: no Omarchy mirror for [core] in $1" >&2
+  if [[ $server != $expected ]]; then
+    echo "ERROR: no expected mirror for [core] in $1" >&2
     return 1
   fi
   printf '%s\n' "$server"
@@ -134,9 +140,8 @@ if [[ $OMARCHY_ARCH == aarch64 ]]; then
   patch --batch --forward --fuzz=0 "$mkarchiso_command" </builder/archiso-v87-aarch64-boot-efi.patch
   chmod 0755 "$mkarchiso_command"
 else
-  # The container's own tools come from the channel's Omarchy mirror too; the
-  # image's mirrors stay after it as the fallback the online configuration
-  # reaches through its Include.
+  # The container's own tools come from the online configuration's first Arch
+  # mirror too; the image's mirrors stay after it as the fallback.
   core_server=$(channel_core_server "$online_pacman_conf") || exit 1
   sed -i "1i $core_server" /etc/pacman.d/mirrorlist
   pacman --noconfirm -Sy archlinux-keyring
@@ -163,23 +168,35 @@ fi
     -o /usr/local/bin/omarchy-image-write /builder/omarchy-image-write.c -lzstd
 )
 
-# Pre-import the omarchy signing key (so pacman trusts our [omarchy] repo
-# during the build without keyserver lookups).
-pacman-key --add /builder/omarchy.gpg
-pacman-key --lsign-key 40DFB630FF42BCFFB047046CF0134EE680CAC571
+# Pre-import the repository's signing key, so pacman trusts it during the
+# build without keyserver lookups, and put its keyring in the offline mirror
+# too. x86_64 installs from [nomarchy], after Arch's repositories as on the
+# installed system; aarch64 still from Omarchy's [omarchy], which goes first
+# there.
+if [[ $OMARCHY_ARCH == aarch64 ]]; then
+  pacman-key --add /builder/omarchy.gpg
+  pacman-key --lsign-key 40DFB630FF42BCFFB047046CF0134EE680CAC571
+  pacman --config "$online_pacman_conf" --noconfirm -Sy omarchy-keyring
+  pacman-key --populate omarchy
 
-# omarchy-keyring is needed inside the offline mirror too.
-pacman --config "$online_pacman_conf" --noconfirm -Sy omarchy-keyring
-pacman-key --populate omarchy
+  # Put OPR first in the container too so makepkg resolves the same overrides
+  # as the online installer configuration.
+  if ! grep -q '^\[omarchy\]' /etc/pacman.conf; then
+    opr_section=$(awk '/^\[omarchy\]/,/^$/' "$online_pacman_conf")
+    awk -v opr="$opr_section" '/^\[core\]/ { print opr; print "" } { print }' \
+      /etc/pacman.conf >/tmp/pacman-opr-first.conf
+    install -m 644 /tmp/pacman-opr-first.conf /etc/pacman.conf
+    rm -f /tmp/pacman-opr-first.conf
+  fi
+else
+  pacman-key --add /builder/nomarchy.gpg
+  pacman-key --lsign-key 218E346DFA0ADB9433EC3792610DD9DAF90DFD89
+  pacman --config "$online_pacman_conf" --noconfirm -Sy nomarchy-keyring
+  pacman-key --populate nomarchy
 
-# Put OPR first in the container too so makepkg resolves the same overrides
-# as the online installer configuration.
-if ! grep -q '^\[omarchy\]' /etc/pacman.conf; then
-  opr_section=$(awk '/^\[omarchy\]/,/^$/' "$online_pacman_conf")
-  awk -v opr="$opr_section" '/^\[core\]/ { print opr; print "" } { print }' \
-    /etc/pacman.conf >/tmp/pacman-opr-first.conf
-  install -m 644 /tmp/pacman-opr-first.conf /etc/pacman.conf
-  rm -f /tmp/pacman-opr-first.conf
+  if ! grep -q '^\[nomarchy\]' /etc/pacman.conf; then
+    { echo; awk '/^\[nomarchy\]/,/^$/' "$online_pacman_conf"; } >>/etc/pacman.conf
+  fi
 fi
 
 # Build locations
@@ -358,7 +375,7 @@ if [[ $OMARCHY_ARCH == aarch64 ]]; then
   # saves a laptop's signed firmware from Windows with qcom-firmware-extract.
   arch_packages=("$OMARCHY_KERNEL" archlinuxarm-keyring git gum jq openssl openssh pciutils plymouth ttfx terminus-font tzupdate omarchy-keyring "$OMARCHY_SETTINGS_PACKAGE" lvm2 cryptsetup parted systemd-ukify linux-firmware-qcom qcom-firmware-extract python)
 else
-  arch_packages=("$OMARCHY_KERNEL" git gum jq openssl plymouth ttfx terminus-font tzupdate omarchy-keyring "$OMARCHY_SETTINGS_PACKAGE" lvm2 cryptsetup parted)
+  arch_packages=("$OMARCHY_KERNEL" git gum jq openssl plymouth ttfx terminus-font tzupdate nomarchy-keyring "$OMARCHY_SETTINGS_PACKAGE" lvm2 cryptsetup parted)
 fi
 live_packages_file="$build_cache_dir/packages.$OMARCHY_ARCH"
 printf '%s\n' "${arch_packages[@]}" >> "$live_packages_file"
@@ -505,13 +522,17 @@ if [[ $OMARCHY_ARCH == aarch64 ]]; then
     mapfile -t shipped_packages < <(grep -hv '^#\|^$' "$shipped_path")
     filter_aarch64_packages "$OMARCHY_KERNEL" "${shipped_packages[@]}" > "$shipped_path"
   done
-  # archinstall's list is only read at build time; keep a filtered copy for the
-  # resolution below.
+  # archinstall's and the root image's lists are only read at build time; keep
+  # filtered copies for the resolution below.
   mapfile -t archinstall_packages < <(grep -hv '^#\|^$' /builder/archinstall.packages)
   filter_aarch64_packages "$OMARCHY_KERNEL" "${archinstall_packages[@]}" > /tmp/archinstall.packages
   archinstall_packages_file=/tmp/archinstall.packages
+  mapfile -t listed_image_packages < <(grep -hv '^#\|^$' /builder/image.packages)
+  filter_aarch64_packages "$OMARCHY_KERNEL" "${listed_image_packages[@]}" > /tmp/image.packages
+  image_packages_file=/tmp/image.packages
 else
   archinstall_packages_file=/builder/archinstall.packages
+  image_packages_file=/builder/image.packages
 fi
 
 # The configurator's setup form comes from the runtime this ISO bundles, so the
@@ -867,7 +888,7 @@ image_package_list() {
     # x86_64-only packages are gone.
     grep -hv '^#\|^$' "$archinstall_packages_file" |
       grep -Fxv -f <(printf '%s\n' "${per_machine_packages[@]}") || true
-    grep -hv '^#\|^$' /builder/image.packages
+    grep -hv '^#\|^$' "$image_packages_file"
     ((${#image_arch_packages[@]} == 0)) || printf '%s\n' "${image_arch_packages[@]}"
     # The shipped copy, which is what the install reads too.
     grep -hv '^#\|^$' "$build_cache_dir/airootfs/usr/share/omarchy-iso/omarchy-base.packages"

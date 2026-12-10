@@ -23,6 +23,12 @@ filter_aarch64_packages() {
         [[ $package == "$kernel-headers" ]] || echo "aarch64: replacing $package with $kernel-headers" >&2
         printf '%s\n' "$kernel-headers"
         ;;
+      nomarchy-keyring)
+        # aarch64 still installs from Omarchy's repositories, signed with
+        # Omarchy's key.
+        echo "aarch64: replacing $package with omarchy-keyring" >&2
+        printf '%s\n' omarchy-keyring
+        ;;
       nvim)
         # Arch Linux ARM still ships Neovim under its previous name.
         echo "aarch64: replacing $package with neovim" >&2

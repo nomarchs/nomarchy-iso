@@ -23,6 +23,7 @@ grep -q '^image_package_list() {' "$work/fn.sh" || { echo "image_package_list no
 source "$work/fn.sh"
 
 archinstall_packages_file=$ROOT/builder/archinstall.packages
+image_packages_file=$ROOT/builder/image.packages
 build_cache_dir=$work/cache
 mkdir -p "$build_cache_dir/airootfs/usr/share/omarchy-iso"
 printf '%s\n' hyprland snapper >"$build_cache_dir/airootfs/usr/share/omarchy-iso/omarchy-base.packages"

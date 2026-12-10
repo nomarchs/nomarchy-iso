@@ -18,25 +18,25 @@ The install takes under a minute on the fastest machines and up to 5 minutes on 
 
 Verify the ISO before you write it to the stick. Otherwise, a corrupted download causes a pacman "invalid or corrupted package" error several minutes into the install.
 
-Every release ISO has a `.sha256` file and a `.sig` file next to it. Run these commands to download and verify the ISO of the latest release of [omacom/omarchy](https://github.com/omacom/omarchy/releases):
+Every release ISO has a `.sha256` file and a `.sig` file next to it. Run these commands to download and verify the ISO of the latest release of [nomarchs/nomarchy](https://github.com/nomarchs/nomarchy/releases):
 
 ```bash
-version=$(curl -fsSL https://api.github.com/repos/omacom/omarchy/releases/latest | jq -r .tag_name)
+version=$(curl -fsSL https://api.github.com/repos/nomarchs/nomarchy/releases/latest | jq -r .tag_name)
 version=${version#v}
-curl -fLO "https://iso.omarchy.org/omarchy-$version.iso"
-curl -fsSLO "https://iso.omarchy.org/omarchy-$version.iso.sha256"
+curl -fLO "https://iso.nomarchy.dev/omarchy-$version.iso"
+curl -fsSLO "https://iso.nomarchy.dev/omarchy-$version.iso.sha256"
 sha256sum -c "omarchy-$version.iso.sha256"
 ```
 
-The checksum only catches a corrupted download. The `.sig` file proves that Omarchy built the ISO. Fetch the Omarchy signing key by its full fingerprint, then verify the ISO with GnuPG:
+The checksum only catches a corrupted download. The `.sig` file proves that Nomarchy built the ISO. Fetch the Nomarchy signing key, then verify the ISO with GnuPG:
 
 ```bash
-gpg --keyserver hkps://keys.openpgp.org --recv-keys 40DFB630FF42BCFFB047046CF0134EE680CAC571
-curl -fsSLO "https://iso.omarchy.org/omarchy-$version.iso.sig"
+curl -fsSL https://pkgs1.nomarchy.dev/nomarchy.gpg | gpg --import
+curl -fsSLO "https://iso.nomarchy.dev/omarchy-$version.iso.sig"
 gpg --verify "omarchy-$version.iso.sig" "omarchy-$version.iso"
 ```
 
-The output must say `Good signature from "Omarchy <pkgs@omarchy.org>"` and show the key `40DFB630FF42BCFFB047046CF0134EE680CAC571`. A warning that the key is not certified with a trusted signature is expected. It means only that you have not signed the key yourself.
+The output must say `Good signature from "Nomarchy Signing Key <signing@nomarchy.dev>"` and show the primary key `218E346DFA0ADB9433EC3792610DD9DAF90DFD89`. A warning that the key is not certified with a trusted signature is expected. It means only that you have not signed the key yourself.
 
 ### More in the manual
 
@@ -225,7 +225,7 @@ To add a string, put it in `en.json` and print it with `t <key> [args]`, where `
 
 ## Creating the ISO
 
-Run `./bin/omarchy-iso-make`; output goes into `./release`. By default the ISO uses the Omarchy packages and tracks the `quattro` branch, from the stable mirror. Pass `--edge` to use `omarchy-dev` and `omarchy-settings-dev` from the edge mirror.
+Run `./bin/omarchy-iso-make`; output goes into `./release`. An x86_64 ISO always uses `omarchy` and `omarchy-settings` from `[nomarchy]` and Arch's own mirrors (`configs/pacman-online-stable.conf`): there is a single channel, so `--edge`, `--dev` and `--rc` choose a channel only on aarch64. On aarch64, `--edge` uses `omarchy-dev` and `omarchy-settings-dev` from Omarchy's edge repository.
 
 For local development, build the ISO from sibling checkouts:
 
@@ -235,7 +235,7 @@ For local development, build the ISO from sibling checkouts:
 
 Despite the local folder name, the first argument is the Omarchy source checkout (runtime commands, configs, setup scripts, themes, shell, migrations). The installer itself lives in this ISO repo.
 
-Use `--dev` or `--rc` to build against those package channels. Both `--dev` and `--edge` select the dev packages from the edge mirror.
+On aarch64, use `--dev` or `--rc` to build against those package channels. Both `--dev` and `--edge` select the dev packages from the edge mirror.
 
 ### aarch64
 
