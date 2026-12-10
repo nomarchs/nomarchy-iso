@@ -36,7 +36,7 @@ mapfile -t repos < <(
   } | sed -n 's/^\[\([^]]*\)\][[:space:]]*$/\1/p' | grep -vx options | sort -u
 )
 if (( ${#repos[@]} == 0 )); then
-  echo "ERROR: no pacman.conf templates under $runtime/default/pacman" >&2
+  echo "ERROR: no pacman.conf template under $runtime/default/pacman" >&2
   exit 1
 fi
 
