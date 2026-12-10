@@ -96,8 +96,8 @@ class InstallBaseDeltaTest(unittest.TestCase):
 
 class TargetPackagesTest(unittest.TestCase):
     """What the delta counts as already installed: what pacman says satisfies
-    the name in the target's own database. The aarch64 image carries
-    dotnet-runtime-bin where the default sets name dotnet-runtime."""
+    the name in the target's own database: a package that provides
+    dotnet-runtime counts for dotnet-runtime."""
 
     def setUp(self):
         self.arch = self.enterContext(adapter())

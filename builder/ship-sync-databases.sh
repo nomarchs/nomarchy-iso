@@ -16,8 +16,7 @@
 # offline mirror was downloaded against, so they describe exactly the versions
 # the image holds: installing more needs no partial upgrade. Only the
 # repositories the image's runtime can configure are shipped: its pacman.conf
-# templates. Build-only repositories such as aarch64's file:// [platform] bundle stay
-# behind. offline.db stays too: the installer runs the target's own pacman
+# templates. offline.db stays too: the installer runs the target's own pacman
 # against the offline config until the final pacman.conf restore.
 #
 # Usage: ship-sync-databases.sh <image-root> <build-sync-dir>
@@ -45,25 +44,20 @@ sync_dir="$root/var/lib/pacman/sync"
 mkdir -p "$sync_dir"
 shipped=()
 for repo in "${repos[@]}"; do
-  # A repository only one platform uses (multilib on x86, alarm on ARM) has
-  # no index in another build's sync.
+  # A repository a template names but this build does not sync has no index
+  # here.
   [[ -f $source_dir/$repo.db ]] || continue
   # -p keeps the mtime pacman compares against the server's on the next -Sy.
   cp -p "$source_dir/$repo.db" "$sync_dir/$repo.db"
   shipped+=("$repo")
 done
 
-for required in core extra; do
+# Arch's repositories and the runtime's own, [nomarchy].
+for required in core extra nomarchy; do
   if [[ ! -f $sync_dir/$required.db ]]; then
     echo "ERROR: no $required.db in $source_dir to ship in the image" >&2
     exit 1
   fi
 done
-# The runtime's own repository: [nomarchy] on x86_64, Omarchy's [omarchy] on
-# aarch64.
-if [[ ! -f $sync_dir/nomarchy.db && ! -f $sync_dir/omarchy.db ]]; then
-  echo "ERROR: no nomarchy.db or omarchy.db in $source_dir to ship in the image" >&2
-  exit 1
-fi
 
 echo "Shipping package indexes in the image: ${shipped[*]}"

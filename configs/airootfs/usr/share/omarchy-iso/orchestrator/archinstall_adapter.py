@@ -440,8 +440,8 @@ def target_missing_packages(target: Path, names: Iterable[str]) -> list[str]:
     given: neither a package of that name nor one that provides it, as
     pacman -T answers against the target's own database. A package list
     names what a default set needs, and the image can carry a package that
-    provides it under another name (dotnet-runtime-bin for dotnet-runtime on
-    aarch64), which installing the name again only reports as up to date.
+    provides it under another name, which installing the name again only
+    reports as up to date.
 
     One pacman run for the whole list. A target with no local database has
     nothing installed; pacman is not asked there, as it would create one."""

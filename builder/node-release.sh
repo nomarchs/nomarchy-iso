@@ -2,7 +2,7 @@
 
 # Print exactly one "filename<TAB>sha256" row for the requested Node platform.
 # Release manifests use version-prefixed names such as
-# node-v24.7.0-linux-arm64.tar.gz, so match the full architecture suffix.
+# node-v24.7.0-linux-x64.tar.gz, so match the full architecture suffix.
 select_node_release() {
   local node_platform=$1
   local suffix="-${node_platform}.tar.gz"

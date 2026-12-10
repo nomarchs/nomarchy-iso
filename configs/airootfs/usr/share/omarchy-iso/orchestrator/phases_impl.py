@@ -25,13 +25,11 @@ Phase ordering (full-disk and protected/pre-mounted):
     configure_ssh_access   → authorized_keys for autoinstall; no-op otherwise
     configure_tailscale    → tailnet join staged for first boot; no-op otherwise
     validate_boot          → assert UKI / limine.conf / kernel cmdline are sane,
-                             that at least one UEFI boot route exists, and
-                             that the target keyring trusts its packages
+                             and that at least one UEFI boot route exists
     create_factory_snapshot→ joins the keyring unit, then snapshots @ as @factory
 """
 
 from __future__ import annotations
-import platform
 
 import fcntl
 import hashlib
@@ -50,7 +48,7 @@ from pathlib import Path
 
 from . import archinstall_adapter as arch
 from .command import capture, capture_identifier, require_text
-from .context import InstallContext, hw_platform, iso_kernel
+from .context import InstallContext
 from .keyboard import configure_keyboard
 from .phases import write_state
 from .ui import error, info
@@ -169,9 +167,8 @@ def _time_step(label: str):
 # table and written onto the target partition in place of pacstrapping it.
 # build-iso.sh ships it as a plain file on the ISO, read straight off the boot
 # medium, with its sha256 next to it. Its one subvolume becomes @.
-# archiso names the directory after the architecture, which is what
-# platform.machine() says on the live system: arch/x86_64 or arch/aarch64.
-ROOT_IMAGE_DIR = Path("/run/archiso/bootmnt/arch") / platform.machine()
+# archiso names the directory after the architecture: arch/x86_64.
+ROOT_IMAGE_DIR = Path("/run/archiso/bootmnt/arch/x86_64")
 ROOT_IMAGE = ROOT_IMAGE_DIR / "omarchy-root.img.zst"
 ROOT_IMAGE_SUBVOLUME = "omarchy-root"
 # Writes ROOT_IMAGE in parallel; compiled and installed by build-iso.sh.
@@ -217,16 +214,14 @@ def _root_image() -> Path:
 ROOT_IMAGE_REQUIRED_PACKAGES = ("limine",)
 
 
-def _repo_keyring_package() -> str:
-    """The keyring of the runtime's package repository: Nomarchy's on x86_64,
-    Omarchy's on aarch64, which still installs from Omarchy's repositories."""
-    return "omarchy-keyring" if platform.machine() == "aarch64" else "nomarchy-keyring"
+# The keyring of the runtime's package repository, [nomarchy].
+REPO_KEYRING_PACKAGE = "nomarchy-keyring"
 
 
 def _root_image_required_packages() -> list[str]:
     return [
         *ROOT_IMAGE_REQUIRED_PACKAGES,
-        _repo_keyring_package(),
+        REPO_KEYRING_PACKAGE,
         _omarchy_runtime_package(),
         _omarchy_settings_package(),
         _omarchy_nvim_package(),
@@ -251,29 +246,7 @@ def _root_image_required_packages() -> list[str]:
 # imports it, so no patching happens here.
 # ─────────────────────────────────────────────────────────────────────────────
 
-# Stage vendor-signed Qualcomm firmware before the Windows partition is removed.
-LIVE_FIRMWARE_STAGE = Path("/run/omarchy/firmware")
-TARGET_FIRMWARE_STAGE = Path("var/lib/omarchy/firmware-stage")
-
-
-def _stage_qualcomm_firmware() -> None:
-    tool = shutil.which("qcom-firmware-extract")
-    if not tool:
-        return
-    info("› saving Qualcomm firmware from Windows before the disk is written")
-    # Firmware extraction is idempotent and optional.
-    subprocess.run([tool, "--stage", str(LIVE_FIRMWARE_STAGE)], check=False)
-
-
-def _copy_firmware_stage_into_target(ctx: InstallContext) -> None:
-    if not (LIVE_FIRMWARE_STAGE / "manifest").is_file():
-        return
-    dst = ctx.target / TARGET_FIRMWARE_STAGE
-    shutil.copytree(LIVE_FIRMWARE_STAGE, dst, dirs_exist_ok=True)
-
-
 def prepare_live(ctx: InstallContext) -> None:
-    _stage_qualcomm_firmware()
     if ctx.is_protected:
         info("› protected mode: skipping whole-disk cleanup")
     else:
@@ -678,14 +651,6 @@ def arch_install_system(ctx: InstallContext) -> None:
                 with _time_step(f"STEP.kernel_headers ({' '.join(missing_headers)})"):
                     installer.add_additional_packages(missing_headers)
 
-            # The image holds the plain default set. A board with a default set
-            # of its own (the N1x, the Snapdragon laptops) gets what that set
-            # adds, in this masked-hooks transaction like the rest of the delta.
-            platform_packages = _platform_delta_packages(installer.target)
-            if platform_packages:
-                with _time_step(f"STEP.platform_packages ({_base_package_file().name})"):
-                    installer.add_additional_packages(platform_packages)
-
             with _time_step("STEP.configure_keyboard"):
                 if not configure_keyboard(
                     installer.target, kb_layout,
@@ -861,10 +826,9 @@ def _stage_image_files_under(top: Path, placed: list[tuple[Path, str]],
                              mountpoints: list[Path], stage: Path) -> None:
     """Move what the image holds under each FAT mountpoint out of its
     subvolume into stage: once that filesystem is mounted it would hide them.
-    The kernel package puts its device trees in /boot/dtbs, where the ESP
-    mounts, and Snapdragon setup reads them from there. A subvolume or
-    another FAT filesystem mounted below the mountpoint is left to its own
-    mount, and a stage left by an earlier attempt is dropped first.
+    The kernel package installs into /boot, where the ESP mounts. A
+    subvolume or another FAT filesystem mounted below the mountpoint is left
+    to its own mount, and a stage left by an earlier attempt is dropped first.
 
     FAT has no symlinks, so a link is staged as what it names. Everything is
     copied before anything is removed, so every link is read while what it
@@ -1216,11 +1180,9 @@ def _start_target_keyring_init(ctx: InstallContext) -> None:
     mounts are held.
 
     Started after the last pacstrap (each runs its own --init on this dir)
-    and joined by create_factory_snapshot: on x86_64 nothing in between
-    reads the keyring (the offline repo is SigLevel = Never) or writes it,
-    and the snapshot must not capture it half-written. On aarch64 the
-    runtime's post-install inits and populates it itself, so
-    run_system_finalizer joins it first. A unit rather than a plain
+    and joined by create_factory_snapshot: nothing in between reads the
+    keyring (the offline repo is SigLevel = Never) or writes it, and the
+    snapshot must not capture it half-written. A unit rather than a plain
     child process: pacman-key leaves a gpg-agent and dirmngr behind, which
     systemd kills with the rest of the unit's cgroup the moment pacman-key
     exits (sockets under the target's gnupg dir would otherwise block the
@@ -1233,7 +1195,7 @@ def _start_target_keyring_init(ctx: InstallContext) -> None:
     keyrings = shlex.quote(str(ctx.target / "usr" / "share" / "pacman" / "keyrings"))
     script = (
         f"pacman-key --gpgdir {gpgdir} --init && "
-        f"pacman-key --gpgdir {gpgdir} --populate-from {keyrings} --populate {' '.join(_target_keyrings())}"
+        f"pacman-key --gpgdir {gpgdir} --populate-from {keyrings} --populate {' '.join(TARGET_KEYRINGS)}"
     )
     info("› initializing per-machine pacman keyring (background unit)")
     # A failed unit from an earlier attempt would hold the name (--collect
@@ -1248,16 +1210,9 @@ def _start_target_keyring_init(ctx: InstallContext) -> None:
     )
 
 
-def _target_keyrings() -> list[str]:
-    """The keyrings the target's pacman must trust. Arch Linux ARM signs every
-    package in its repositories, archlinux-keyring included, with its own build
-    keys, which only archlinuxarm-keyring carries; the aarch64 image holds it.
-    The runtime's repository is signed with the key its keyring package ships:
-    nomarchy on x86_64, omarchy on aarch64."""
-    keyrings = ["archlinux", _repo_keyring_package().removesuffix("-keyring")]
-    if platform.machine() == "aarch64":
-        keyrings.append("archlinuxarm")
-    return keyrings
+# The keyrings the target's pacman must trust: Arch's, and the one
+# nomarchy-keyring ships for the runtime's repository.
+TARGET_KEYRINGS = ("archlinux", "nomarchy")
 
 
 def _join_target_keyring_init(ctx: InstallContext, *, raise_on_error: bool = True) -> None:
@@ -1379,7 +1334,7 @@ def _install_pre_mounted_limine(ctx: InstallContext) -> None:
         disk=Path(disk),
         part=part,
         esp_path=boot.get("esp_path", "/EFI/limine"),
-        efi_binary=boot.get("efi_binary", _default_limine_efi_binary()),
+        efi_binary=boot.get("efi_binary", LIMINE_EFI_BINARY),
         pre_state=pre_state,
     )
 
@@ -1392,14 +1347,10 @@ def _install_pre_mounted_limine(ctx: InstallContext) -> None:
         raise RuntimeError("Windows boot entry disappeared during Limine install — aborting")
 
 
-# UEFI binary names follow the machine architecture. The live ISO and the
-# target share one architecture, so the running kernel is authoritative.
-def _efi_arch_suffix() -> str:
-    return "AA64" if platform.machine() == "aarch64" else "X64"
-
-
-def _default_limine_efi_binary() -> str:
-    return f"limine_{_efi_arch_suffix().lower()}.efi"
+# Limine's x86_64 UEFI binary, and the removable-media fallback loader it is
+# also written as (the name limine ships it under).
+LIMINE_EFI_BINARY = "limine_x64.efi"
+EFI_FALLBACK_BINARY = "BOOTX64.EFI"
 
 
 def _install_limine_efi(
@@ -1414,13 +1365,13 @@ def _install_limine_efi(
     pre_state: dict | None = None,
 ) -> None:
     if efi_binary is None:
-        efi_binary = _default_limine_efi_binary()
+        efi_binary = LIMINE_EFI_BINARY
     if removable:
         esp_path = "/EFI/BOOT"
-        efi_binary = f"BOOT{_efi_arch_suffix()}.EFI"
+        efi_binary = EFI_FALLBACK_BINARY
 
     limine_path = ctx.target / "usr" / "share" / "limine"
-    source_name = f"BOOT{_efi_arch_suffix()}.EFI"
+    source_name = EFI_FALLBACK_BINARY
     target_dir = Path(esp_mount) / esp_path.lstrip("/")
     target_path = target_dir / efi_binary
     _copy_required(limine_path / source_name, ctx.target / target_path.relative_to("/"))
@@ -1597,7 +1548,7 @@ def _warn_boot_entry_refused(reason: str) -> None:
     """
     error(
         f"Warning: this firmware would not register a 'Limine' UEFI boot entry. {reason}. "
-        f"The install continues: where Omarchy writes EFI/BOOT/BOOT{_efi_arch_suffix()}.EFI on an EFI "
+        f"The install continues: where Omarchy writes EFI/BOOT/{EFI_FALLBACK_BINARY} on an EFI "
         "partition of its own, firmware takes that path when nothing in NVRAM matches. "
         "The boot check at the end of the install stops an install that ends up with "
         "neither route."
@@ -1664,9 +1615,6 @@ def _write_limine_defaults_from_config(ctx: InstallContext, installer, config) -
     _write_limine_defaults(ctx, cmdline, esp_mount=_installer_esp_mount(installer))
 
 
-AARCH64_CONSOLE_CONF = "00-omarchy-console.conf"
-
-
 def _write_limine_defaults(
     ctx: InstallContext,
     cmdline: str,
@@ -1711,18 +1659,6 @@ def _write_limine_defaults(
     kernel_cmdline = ctx.target / "etc" / "kernel" / "cmdline"
     kernel_cmdline.parent.mkdir(parents=True, exist_ok=True)
     kernel_cmdline.write_text(cmdline + "\n")
-
-    if platform.machine() == "aarch64":
-        # arm64 firmware commonly publishes an ACPI serial console (SPCR), which
-        # the kernel adopts unless told otherwise; the disk passphrase prompt
-        # then goes to a serial port nobody is watching. The live ISO boots with
-        # the console on the screen; carry that to the installed system.
-        console_conf = ctx.target / "etc" / "limine-entry-tool.d" / AARCH64_CONSOLE_CONF
-        console_conf.parent.mkdir(parents=True, exist_ok=True)
-        console_conf.write_text(
-            "# aarch64: keep the console on the screen rather than the firmware's serial port.\n"
-            'KERNEL_CMDLINE[default]+=" console=tty0 acpi=nospcr"\n'
-        )
 
     limine_conf = ctx.target / esp_mount.lstrip("/") / "limine.conf"
     limine_conf.parent.mkdir(parents=True, exist_ok=True)
@@ -1896,7 +1832,7 @@ def _boot_intent(ctx: InstallContext) -> dict:
     boot = dict(ctx.omarchy_install.get("boot") or {})
     boot.setdefault("esp_mount", "/boot")
     boot.setdefault("esp_path", "/EFI/limine")
-    boot.setdefault("efi_binary", _default_limine_efi_binary())
+    boot.setdefault("efi_binary", LIMINE_EFI_BINARY)
     # The removable path EFI/BOOT/BOOTX64.EFI is the only route left when
     # firmware refuses or discards the "Limine" boot variable. A full-disk
     # install owns its ESP, so it always takes it. So does a free-space
@@ -2243,8 +2179,6 @@ def _prepare_target_setup(ctx: InstallContext) -> None:
             ctx.state["bind_mounts"].append(str(target_dst))
             mounted.add(str(target_dst))
 
-    _copy_firmware_stage_into_target(ctx)
-
     ctx.state["target_setup_prepared"] = True
 
 
@@ -2418,13 +2352,8 @@ def run_system_finalizer(ctx: InstallContext) -> None:
     else:
         cmd = ["/usr/bin/omarchy-apply-system", "--install-user", ctx.username, "--first-install"]
 
-    # On aarch64 the runtime runs pacman-key --init and --populate on the
-    # target (omarchy's install/post-install/pacman.sh). Two pacman-keys on
-    # one gnupg dir break each other's writes, so the keyring unit finishes
-    # first; on x86_64 it keeps running alongside.
-    if platform.machine() == "aarch64":
-        _join_target_keyring_init(ctx)
-
+    # The keyring unit arch_install_system started keeps running alongside;
+    # create_factory_snapshot joins it.
     _mask_mkinitcpio_pacman_hooks(ctx, ctx.target, TARGET_DEFERRED_BOOT_HOOKS)
     try:
         _run_target_setup_command(ctx, cmd)
@@ -2636,9 +2565,8 @@ def _drop_initramfs_modules_the_kernel_lacks(ctx: InstallContext) -> None:
     The Omarchy settings name modules for the kernels Omarchy ships, thunderbolt
     among them. mkinitcpio reports a name it cannot find as an error, and
     limine-mkinitcpio-hook then builds the unified kernel image but does not
-    install it: Arch Linux ARM's linux-aarch64 has no thunderbolt module, and
-    the machine was left with no kernel to boot. A drop-in that sorts last takes
-    the names this kernel lacks back out of MODULES.
+    install it, and the machine is left with no kernel to boot. A drop-in that
+    sorts last takes the names this kernel lacks back out of MODULES.
     """
     conf_dir = ctx.target / "etc" / "mkinitcpio.conf.d"
     drop_in = conf_dir / INITRAMFS_MODULES_CONF
@@ -2784,12 +2712,7 @@ def finalize_limine_boot(ctx: InstallContext) -> None:
     if prebuilt_uki.is_file() and not skip_prebuilt and not arch.has_uefi():
         info("› BIOS firmware; the pre-built UKI is UEFI-only, building the boot files on this machine")
 
-    # A board with a platform of its own boots by its hardware scripts' rules
-    # (the N1x: the console on the panel in every entry, a fallback UKI as the
-    # rescue entry; validate_boot checks them), which limine-mkinitcpio applies
-    # and a UKI built in the image cannot know. Every other machine, a generic
-    # aarch64 one included, takes the image's UKI.
-    if prebuilt_uki.is_file() and not skip_prebuilt and arch.has_uefi() and not _arm_platform_boot():
+    if prebuilt_uki.is_file() and not skip_prebuilt and arch.has_uefi():
         used_prebuilt_uki = True
         with _time_step("LIMINE.deploy_prebuilt_uki (copy from image)"):
             esp_uki.parent.mkdir(parents=True, exist_ok=True)
@@ -3087,17 +3010,6 @@ def configure_ssh_access(ctx: InstallContext) -> None:
         raise RuntimeError(f"ufw did not record an allow rule for port 22 in {rules}")
 
 
-# DEV ONLY (N1x bring-up): only the N1x development ISO carries this script
-# (builder/n1x-dev-ssh), and build_phases lists this phase only when it is
-# there. It authorizes the development key for root on the installed system.
-DEV_SSH_SCRIPT = Path("/usr/local/sbin/omarchy-n1x-dev-ssh")
-
-
-def configure_dev_ssh(ctx: InstallContext) -> None:
-    info("› DEV ONLY: authorizing the N1x development SSH key for root")
-    subprocess.run([str(DEV_SSH_SCRIPT), "--target", str(ctx.target)], check=True)
-
-
 def _authorized_keys(path: Path) -> list[str]:
     """Read the autoinstall authorized_keys: sshd's own format, one public key
     per line, with blank lines and # comments dropped.
@@ -3247,8 +3159,6 @@ def validate_boot(ctx: InstallContext) -> None:
     if "Omarchy" not in limine_conf_text:
         raise RuntimeError(f"{limine_conf} has no Omarchy entry")
 
-    _validate_platform_boot_entries(limine_conf_text, _installed_arm_platform(ctx), iso_kernel())
-
     kernel_cmdline = ctx.target / "etc" / "kernel" / "cmdline"
     if not kernel_cmdline.exists():
         raise RuntimeError(f"{kernel_cmdline} missing — UKI would have no cmdline")
@@ -3264,7 +3174,7 @@ def validate_boot(ctx: InstallContext) -> None:
     kernel = storage.get("kernel") or (ctx.user_configuration.get("kernels") or ["linux"])[0]
 
     if arch.has_uefi():
-        limine_binary = esp_mount / boot.get("esp_path", "/EFI/limine").lstrip("/") / boot.get("efi_binary", _default_limine_efi_binary())
+        limine_binary = esp_mount / boot.get("esp_path", "/EFI/limine").lstrip("/") / boot.get("efi_binary", LIMINE_EFI_BINARY)
         if not limine_binary.exists() or limine_binary.stat().st_size == 0:
             raise RuntimeError(f"{limine_binary} missing or empty")
 
@@ -3290,7 +3200,7 @@ def validate_boot(ctx: InstallContext) -> None:
         _validate_uefi_boot_routes(
             esp_mount,
             loader=_limine_efi_loader(
-                boot.get("esp_path", "/EFI/limine"), boot.get("efi_binary", _default_limine_efi_binary())
+                boot.get("esp_path", "/EFI/limine"), boot.get("efi_binary", LIMINE_EFI_BINARY)
             ),
             fallback_is_ours=not ctx.is_protected or bool(boot.get("enable_fallback")),
         )
@@ -3300,152 +3210,6 @@ def validate_boot(ctx: InstallContext) -> None:
 
     if ctx.defer_provisioning:
         _validate_provisioning_state(ctx)
-
-    _validate_package_signing(ctx)
-
-
-OFFLINE_MIRROR = Path("/var/cache/omarchy/mirror/offline")
-
-
-def _validate_package_signing(ctx: InstallContext, mirror: Path = OFFLINE_MIRROR) -> None:
-    """The installed keyring must trust the packages its repositories ship.
-
-    The install itself never checks a signature (SigLevel = Never), so a target
-    keyring missing a distribution key only shows up at the first online pacman
-    run. On aarch64 every Arch Linux ARM package carries its build key's
-    signature, and the offline mirror keeps them. Verify one against the target
-    keyring and require the full or ultimate validity pacman requires."""
-    if platform.machine() != "aarch64":
-        return
-
-    # The keyring is populated by a unit that runs on through the install;
-    # read it finished. create_factory_snapshot's join is then a no-op.
-    _join_target_keyring_init(ctx)
-
-    signatures = sorted(mirror.glob("archlinuxarm-keyring-*.pkg.tar.*.sig"))
-    if not signatures:
-        raise RuntimeError(f"no archlinuxarm-keyring signature in {mirror} to check the target keyring against")
-    signature = signatures[-1]
-    package = signature.with_suffix("")
-
-    gnupg = ctx.target / "etc/pacman.d/gnupg"
-    try:
-        result = subprocess.run(
-            ["gpg", "--homedir", str(gnupg), "--batch", "--no-permission-warning",
-             "--status-fd", "1", "--verify", str(signature), str(package)],
-            capture_output=True, text=True,
-        )
-    finally:
-        # Nothing should be left holding the target mount when it is unmounted.
-        subprocess.run(["gpgconf", "--homedir", str(gnupg), "--kill", "all"],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-    statuses = [line.split()[1] for line in result.stdout.splitlines() if line.startswith("[GNUPG:] ")]
-    if result.returncode != 0 or "VALIDSIG" not in statuses or not {"TRUST_FULLY", "TRUST_ULTIMATE"} & set(statuses):
-        raise RuntimeError(
-            f"the installed pacman keyring does not trust the Arch Linux ARM signature on {package.name}; "
-            "every online package install would fail with 'unknown trust'"
-        )
-
-
-# The N1x firmware publishes an ACPI SPCR serial console the kernel adopts
-# unless told otherwise, and Limine hands each entry's cmdline to the UKI as
-# load options that replace the embedded one. So the contract has to hold in
-# the generated limine.conf itself: every entry keeps the console on the panel,
-# and the rescue entry boots to a text login. Both failures look like a black
-# screen, which is how the first N1x installs went.
-N1X_REQUIRED_CMDLINE = ("console=tty0", "acpi=nospcr")
-
-
-def _limine_entries(limine_conf_text: str) -> list[tuple[str, dict[str, str]]]:
-    entries: list[tuple[str, dict[str, str]]] = []
-    for line in limine_conf_text.splitlines():
-        stripped = line.strip()
-        if stripped.startswith("/"):
-            entries.append((stripped, {}))
-        elif entries and ":" in stripped:
-            key, value = stripped.split(":", 1)
-            entries[-1][1][key.strip().lower()] = value.strip()
-    return entries
-
-
-def _base_package_file(share: Path = Path("/usr/share/omarchy-iso")) -> Path:
-    """The default set for the platform this machine is, where the image
-    carries one; the plain list for every other machine."""
-    detected = hw_platform()
-    platform_list = share / f"omarchy-base.{detected}.packages"
-    if detected and platform_list.is_file():
-        return platform_list
-    return share / "omarchy-base.packages"
-
-
-def _platform_delta_packages(target: Path, share: Path = Path("/usr/share/omarchy-iso")) -> list[str]:
-    """What this machine's platform default set adds to the image, which is
-    built from the plain set: nothing on a machine without one."""
-    base_pkgs_file = _base_package_file(share)
-    if base_pkgs_file.name == "omarchy-base.packages":
-        return []
-    pkgs: list[str] = []
-    for raw in base_pkgs_file.read_text().splitlines():
-        s = raw.strip()
-        if s and not s.startswith("#") and s not in pkgs:
-            pkgs.append(s)
-    return arch.target_missing_packages(target, pkgs)
-
-
-def _arm_platform_boot() -> bool:
-    """Whether this is an aarch64 board with a platform of its own, whose
-    boot entries its hardware scripts set up (hw_platform says "aarch64" on a
-    generic one)."""
-    return platform.machine() == "aarch64" and hw_platform() not in ("", "aarch64")
-
-
-def _installed_arm_platform(ctx: InstallContext) -> str:
-    """"n1x" when the machine being installed is one, as the target's own
-    detector says.
-
-    The platform's boot contract comes from its hardware script, which only runs
-    on that hardware; any other machine gets its own setup and is validated as
-    such."""
-    if platform.machine() != "aarch64":
-        return ""
-    detected = subprocess.run(
-        ["arch-chroot", str(ctx.target), "omarchy-hw-n1x"],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
-    return "n1x" if detected.returncode == 0 else ""
-
-
-def _validate_platform_boot_entries(limine_conf_text: str, arm_platform: str, kernel: str = "") -> None:
-    if arm_platform != "n1x":
-        return
-
-    # Kernel entries only: the EFI fallback entry chainloads a loader and has
-    # no cmdline of its own.
-    kernels = [
-        (name, options) for name, options in _limine_entries(limine_conf_text)
-        if "cmdline" in options or "/EFI/Linux/" in options.get("path", "")
-    ]
-    if not kernels:
-        raise RuntimeError("limine.conf has no kernel entries")
-
-    for name, options in kernels:
-        cmdline = options.get("cmdline", "").split()
-        missing = [param for param in N1X_REQUIRED_CMDLINE if param not in cmdline]
-        if missing:
-            raise RuntimeError(
-                f"limine.conf entry {name} lacks {' '.join(missing)}; its console would go to the SPCR serial port"
-            )
-
-    # The rescue entry is the kernel's fallback UKI, booted with its own cmdline.
-    rescue_name = f"{kernel}-fallback"
-    rescue = [options for _, options in kernels if f"_{rescue_name}.efi" in options.get("path", "")]
-    if not rescue:
-        raise RuntimeError(f"limine.conf has no {rescue_name} rescue entry")
-    for options in rescue:
-        cmdline = options.get("cmdline", "").split()
-        if "systemd.unit=multi-user.target" not in cmdline or "plymouth.enable=0" not in cmdline:
-            raise RuntimeError(f"{rescue_name} entry does not boot to a text login; its own cmdline was overridden")
 
 
 def _validate_linux_boot_entry(esp_mount: Path, config_text: str, encrypted: bool) -> None:
@@ -3492,7 +3256,7 @@ def _validate_uefi_boot_routes(esp_mount: Path, *, loader: str, fallback_is_ours
 
     The named "Limine" boot variable is the route we prefer and the one
     _register_limine_efi_entry created and read back. The removable path
-    EFI/BOOT/BOOTX64.EFI (BOOTAA64.EFI on aarch64) is the one every UEFI
+    EFI/BOOT/BOOTX64.EFI is the one every UEFI
     implementation tries when nothing in NVRAM matches, and limine-install
     deploys it from ENABLE_LIMINE_FALLBACK during finalize_limine_boot.
 
@@ -3508,7 +3272,7 @@ def _validate_uefi_boot_routes(esp_mount: Path, *, loader: str, fallback_is_ours
     use it (active) and it starts `loader` on this ESP: a switched-off entry,
     or one for a backup loader on the same ESP, starts nothing of this one.
     """
-    fallback_binary = esp_mount / "EFI" / "BOOT" / f"BOOT{_efi_arch_suffix()}.EFI"
+    fallback_binary = esp_mount / "EFI" / "BOOT" / EFI_FALLBACK_BINARY
     fallback_present = fallback_binary.exists() and fallback_binary.stat().st_size > 0
     has_fallback = fallback_is_ours and fallback_present
     # Next to another Omarchy, its "Limine" entry says nothing about whether
@@ -3622,21 +3386,16 @@ def _assert_boot_hooks_restored(ctx: InstallContext) -> None:
 
 
 # Arch's kernel packages leave their pkgbase next to their modules, which is
-# also the name limine-mkinitcpio-hook builds the UKI under. Arch Linux ARM's
-# linux-aarch64 leaves none, so a kernel's module directory without one is
-# named by the kernel this image was built to install. modules.builtin marks
-# a kernel's own directory: a leftover of out-of-tree modules has none.
+# also the name limine-mkinitcpio-hook builds the UKI under. A module
+# directory without one (a leftover of out-of-tree modules) is not a kernel.
 def _kernel_directories(ctx: InstallContext) -> list[tuple[Path, str]]:
     found = []
     modules = ctx.target / "usr" / "lib" / "modules"
     for directory in sorted(modules.iterdir()) if modules.is_dir() else []:
         pkgbase = directory / "pkgbase"
-        if pkgbase.is_file():
-            name = pkgbase.read_text().strip()
-        elif (directory / "modules.builtin").is_file():
-            name = iso_kernel()
-        else:
+        if not pkgbase.is_file():
             continue
+        name = pkgbase.read_text().strip()
         if name:
             found.append((directory, name))
     return found

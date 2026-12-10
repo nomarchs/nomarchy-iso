@@ -225,7 +225,7 @@ To add a string, put it in `en.json` and print it with `t <key> [args]`, where `
 
 ## Creating the ISO
 
-Run `./bin/omarchy-iso-make`; output goes into `./release`. An x86_64 ISO always uses `omarchy` and `omarchy-settings` from `[nomarchy]` and Arch's own mirrors (`configs/pacman-online-stable.conf`): there is a single channel, so `--edge`, `--dev` and `--rc` choose a channel only on aarch64. On aarch64, `--edge` uses `omarchy-dev` and `omarchy-settings-dev` from Omarchy's edge repository.
+Run `./bin/omarchy-iso-make`; output goes into `./release`. Nomarchy builds x86_64 ISOs only. An ISO always uses `omarchy` and `omarchy-settings` from `[nomarchy]` and Arch's own mirrors (`configs/pacman-online-stable.conf`): there is a single channel, so `--edge`, `--dev` and `--rc` only set the ISO's ref, which its file name carries and the installer passes on to the runtime's setup.
 
 For local development, build the ISO from sibling checkouts:
 
@@ -234,24 +234,6 @@ For local development, build the ISO from sibling checkouts:
 ```
 
 Despite the local folder name, the first argument is the Omarchy source checkout (runtime commands, configs, setup scripts, themes, shell, migrations). The installer itself lives in this ISO repo.
-
-On aarch64, use `--dev` or `--rc` to build against those package channels. Both `--dev` and `--edge` select the dev packages from the edge mirror.
-
-### aarch64
-
-```bash
-./bin/omarchy-iso-make --arch aarch64 --edge --local-source ../omarchy-installer ../omarchy-pkgs
-```
-
-One aarch64 image serves every board that installs from a USB stick. Apple Silicon Macs are not among them, since they are installed from macOS. The build chooses nothing. The installer asks the machine which platform it is on, with the runtime's own `omarchy-hw-platform`, and installs that platform's packages from the offline mirror, which carries them for every platform.
-
-An aarch64 image is built from the stable channel unless `--rc` or `--edge` names another, as on x86_64: Omarchy's aarch64 repository for that channel and its mirror of Arch Linux ARM (`arm-stable-mirror.omarchy.org`, `arm-rc-mirror.omarchy.org`, `arm-mirror.omarchy.org`), from `configs/pacman-online-aarch64-<channel>.conf`.
-
-The kernel is `linux-omarchy`, as on x86_64, and it is the only one an aarch64 image is built on. It comes from the channel's aarch64 repository. A package bundle (`--package-dir`) can put a kernel under test or pinned packages ahead of it, as [N1X.md](N1X.md) describes.
-
-Snapdragon laptops get no device tree from their firmware, so the live system also carries a UKI with one for every supported laptop, built from the device trees the kernel package ships. GRUB boots it by default where the processor is a Snapdragon, and systemd-stub picks the device tree by the machine's SMBIOS data. Every other machine boots the kernel directly.
-
-The runtime the image installs must have the platform detector and the Snapdragon hardware setup (`install/hardware/qualcomm/`), which lists those device trees for the installed system's own UKI. The build refuses a runtime without them. On a laptop that still has Windows, the installer copies the vendor-signed firmware off the Windows partition before the disk is written.
 
 ## Testing the ISO
 

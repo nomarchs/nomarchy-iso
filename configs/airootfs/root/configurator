@@ -469,36 +469,6 @@ detect_bitlocker() {
   return 1
 }
 
-# Save vendor-signed Qualcomm firmware before a full-disk install removes Windows.
-# Missing firmware does not abort installation.
-stage_qualcomm_firmware() {
-  command -v qcom-firmware-extract >/dev/null 2>&1 || return 0
-  [[ -d /sys/firmware/devicetree/base ]] || return 0
-
-  local stage=/run/omarchy/firmware
-  local missing saved
-  missing=$(qcom-firmware-extract --list-missing 2>/dev/null | grep -c . || true)
-  ((missing > 0)) || return 0
-
-  step "$(t firmware.title)"
-  qcom-firmware-extract --stage "$stage" >/run/omarchy/firmware-stage.log 2>&1 || true
-  saved=$(grep -c . "$stage/manifest" 2>/dev/null || true)
-  if ((saved >= missing)); then
-    say "$(t firmware.saved "$saved")"
-  elif ((saved > 0)); then
-    say "$(t firmware.partial "$saved" "$missing")"
-  else
-    say --foreground 1 "$(t firmware.none)"
-    if grep -q BitLocker /run/omarchy/firmware-stage.log 2>/dev/null; then
-      say "$(t firmware.bitlocker)"
-      say "$(t firmware.bitlockerHint)"
-    fi
-    say "$(t firmware.degraded)"
-    say "$(t firmware.extract "\`sudo qcom-firmware-extract\`")"
-  fi
-  echo
-}
-
 # Look for an existing Windows ESP (FAT partition containing EFI/Microsoft) on $disk.
 detect_windows_esp() {
   local p tmp_mp
@@ -523,39 +493,20 @@ to_gb() {
   awk -v bytes="$1" 'BEGIN {printf "%.1fGB", bytes/1024/1024/1024}'
 }
 
-# The ISO build records its architecture and, on aarch64, the kernel the image
-# boots and installs (see build-iso.sh). One aarch64 image serves every board.
-iso_arch=$(cat /root/omarchy_arch 2>/dev/null || uname -m)
-if [[ $iso_arch == aarch64 && ! -s /root/omarchy_kernel ]]; then
-  echo "Error: this aarch64 ISO does not record the kernel it was built with" >&2
-  exit 1
-fi
-
-# aarch64 images are built for one platform kernel (linux-omarchy today),
-# recorded by the build, and nothing else boots.
-iso_kernel=$(cat /root/omarchy_kernel 2>/dev/null || true)
+# Every install gets Arch's linux.
 detect_kernel() {
-  if [[ $iso_arch == aarch64 ]]; then
-    echo "$iso_kernel"
-  else
-    echo "linux"
-  fi
+  echo "linux"
 }
 
-# Limine's UEFI binary, the package mirrors and the repository keyring follow
-# the architecture. The mirror lines are pasted into the JSON heredocs below,
-# which do not reprocess a variable's value: $repo/$arch stay literal here.
-if [[ $iso_arch == aarch64 ]]; then
-  limine_efi_binary="limine_aa64.efi"
-  archinstall_custom_servers='            {"url": "https://arm-mirror.omarchy.org/$arch/$repo"}'
-  repo_keyring_package=omarchy-keyring
-else
-  limine_efi_binary="limine_x64.efi"
-  archinstall_custom_servers='            {"url": "https://geo.mirror.pkgbuild.com/$repo/os/$arch"},
+# Limine's UEFI binary, Arch's package mirrors and the keyring of the runtime's
+# repository ([nomarchy]). The mirror lines are pasted into the JSON heredocs
+# below, which do not reprocess a variable's value: $repo/$arch stay literal
+# here.
+limine_efi_binary="limine_x64.efi"
+archinstall_custom_servers='            {"url": "https://geo.mirror.pkgbuild.com/$repo/os/$arch"},
             {"url": "https://fastly.mirror.pkgbuild.com/$repo/os/$arch"},
             {"url": "https://mirror.rackspace.com/archlinux/$repo/os/$arch"}'
-  repo_keyring_package=nomarchy-keyring
-fi
+repo_keyring_package=nomarchy-keyring
 
 # wait_for_device lives in disk-partitioning.sh: it now reports failure, and
 # every caller here aborts on it.
@@ -1239,14 +1190,12 @@ if $defer_provisioning; then
   # Jump straight to disk selection + overwrite confirmation (encrypted by
   # default, Ctrl+C toggles unencrypted). deferred provisioning is always a full-disk install.
   disk_form
-  stage_qualcomm_firmware
   until confirm_disk_overwrite; do
     disk_form
   done
   install_target="full_disk"
 else
   disk_form
-  stage_qualcomm_firmware
   select_installation
 fi
 

@@ -167,36 +167,36 @@ class InstallRootImageDdTest(unittest.TestCase):
         self.assertEqual((top / "@log" / "pacman.log").read_text(), "[2026-01-01] installed base\n")
 
     def test_image_files_under_the_esp_land_on_it(self):
-        # The ESP mounts at /boot over the image's /boot, where the kernel
-        # package put its device trees; Snapdragon setup reads them from
-        # /boot/dtbs. They move out of @ and onto the ESP once it is mounted,
-        # as a pacstrap onto the mounted ESP would have left them.
-        dtb = "boot/dtbs/linux-omarchy/qcom/x1e80100-lenovo-yoga-slim7x.dtb"
-        self.image_files = [dtb]
+        # The ESP mounts at /boot over the image's /boot, where packages put
+        # files of their own (memtest86+ here). They move out of @ and onto
+        # the ESP once it is mounted, as a pacstrap onto the mounted ESP would
+        # have left them.
+        image_file = "boot/memtest86+/memtest.efi"
+        self.image_files = [image_file]
         self.mounts.append(
             {"target": str(self.target / "boot"), "source": "/dev/vda1", "fstype": "vfat",
              "options": "rw,relatime,fmask=0077"})
         self.install()
         top = self.ctx.state_dir / "image-top"
-        self.assertEqual((self.target / dtb).read_text(), dtb)
+        self.assertEqual((self.target / image_file).read_text(), image_file)
         self.assertEqual(list((top / "@" / "boot").iterdir()), [])
         self.assertLess(self.index(["mount", "-o", "rw,relatime,fmask=0077", "/dev/vda1"]),
                         self.index(["cp", "-r"]))
         self.assertFalse((self.ctx.state_dir / "image-under-esp").exists())
 
     def test_a_stage_left_by_an_earlier_attempt_is_dropped(self):
-        dtb = "boot/dtbs/linux-omarchy/qcom/x1e80100-lenovo-yoga-slim7x.dtb"
-        self.image_files = [dtb]
-        stale = self.ctx.state_dir / "image-under-esp" / "boot" / "dtbs"
+        image_file = "boot/memtest86+/memtest.efi"
+        self.image_files = [image_file]
+        stale = self.ctx.state_dir / "image-under-esp" / "boot" / "memtest86+"
         stale.mkdir(parents=True)
-        (stale / "stale.dtb").write_text("stale")
+        (stale / "stale.efi").write_text("stale")
         self.mounts.append(
             {"target": str(self.target / "boot"), "source": "/dev/vda1", "fstype": "vfat",
              "options": "rw,relatime,fmask=0077"})
         self.install()
-        self.assertEqual((self.target / dtb).read_text(), dtb)
-        self.assertFalse((self.target / "boot/dtbs/stale.dtb").exists())
-        self.assertFalse((self.target / "boot/dtbs/dtbs").exists())
+        self.assertEqual((self.target / image_file).read_text(), image_file)
+        self.assertFalse((self.target / "boot/memtest86+/stale.efi").exists())
+        self.assertFalse((self.target / "boot/memtest86+/memtest86+").exists())
 
     def test_an_esp_below_a_placed_subvolume_gets_its_files_from_it(self):
         # A /boot subvolume takes the image's /boot along; an ESP at
@@ -215,23 +215,23 @@ class InstallRootImageDdTest(unittest.TestCase):
         self.assertEqual(list((top / "@boot" / "efi").iterdir()), [])
 
     def test_a_subvolume_placed_inside_the_esp_stays_for_its_mount(self):
-        self.image_files = ["boot/dtbs/qcom/a.dtb", "boot/limine/BOOTAA64.EFI"]
+        self.image_files = ["boot/memtest86+/efi/memtest.efi", "boot/limine/BOOTX64.EFI"]
         self.mounts += [
             {"target": str(self.target / "boot"), "source": "/dev/vda1", "fstype": "vfat",
              "options": "rw,relatime,fmask=0077"},
-            {"target": str(self.target / "boot/dtbs"), "source": f"{DEVICE}[/@/boot/dtbs]", "fstype": "btrfs",
-             "options": "rw,noatime,subvolid=264,subvol=/@/boot/dtbs"},
+            {"target": str(self.target / "boot/memtest86+"), "source": f"{DEVICE}[/@/boot/memtest86+]", "fstype": "btrfs",
+             "options": "rw,noatime,subvolid=264,subvol=/@/boot/memtest86+"},
         ]
         self.install()
         top = self.ctx.state_dir / "image-top"
-        self.assertEqual((top / "@/boot/dtbs/qcom/a.dtb").read_text(), "boot/dtbs/qcom/a.dtb")
-        self.assertEqual((self.target / "boot/limine/BOOTAA64.EFI").read_text(), "boot/limine/BOOTAA64.EFI")
-        self.assertFalse((self.target / "boot/dtbs/qcom").exists())
+        self.assertEqual((top / "@/boot/memtest86+/efi/memtest.efi").read_text(), "boot/memtest86+/efi/memtest.efi")
+        self.assertEqual((self.target / "boot/limine/BOOTX64.EFI").read_text(), "boot/limine/BOOTX64.EFI")
+        self.assertFalse((self.target / "boot/memtest86+/efi").exists())
 
     def test_files_beside_a_subvolume_deep_inside_the_esp_still_land_on_it(self):
         # Only the subvolume stays: its parent directories are walked, and
         # what sits beside it moves onto the ESP.
-        self.image_files = ["boot/EFI/Linux/omarchy.efi", "boot/EFI/BOOT/BOOTAA64.EFI", "boot/limine.conf"]
+        self.image_files = ["boot/EFI/Linux/omarchy.efi", "boot/EFI/BOOT/BOOTX64.EFI", "boot/limine.conf"]
         self.mounts += [
             {"target": str(self.target / "boot"), "source": "/dev/vda1", "fstype": "vfat",
              "options": "rw,relatime,fmask=0077"},
@@ -241,7 +241,7 @@ class InstallRootImageDdTest(unittest.TestCase):
         self.install()
         top = self.ctx.state_dir / "image-top"
         self.assertEqual((top / "@/boot/EFI/Linux/omarchy.efi").read_text(), "boot/EFI/Linux/omarchy.efi")
-        self.assertEqual((self.target / "boot/EFI/BOOT/BOOTAA64.EFI").read_text(), "boot/EFI/BOOT/BOOTAA64.EFI")
+        self.assertEqual((self.target / "boot/EFI/BOOT/BOOTX64.EFI").read_text(), "boot/EFI/BOOT/BOOTX64.EFI")
         self.assertEqual((self.target / "boot/limine.conf").read_text(), "boot/limine.conf")
         self.assertEqual(sorted(p.name for p in (top / "@/boot/EFI").iterdir()), ["Linux"])
 
@@ -267,9 +267,9 @@ class InstallRootImageDdTest(unittest.TestCase):
         # Relative links resolve from where they sit, whatever the order the
         # directory lists them in; a loop is copied once; a link that names
         # nothing is dropped.
-        self.image_files = ["boot/kernel.efi", "boot/EFI/omarchy.efi", "boot/dtbs/qcom/a.dtb"]
+        self.image_files = ["boot/kernel.efi", "boot/EFI/omarchy.efi", "boot/memtest86+/efi/memtest.efi"]
         self.image_links = [("boot/current.efi", "kernel.efi"), ("boot/EFI/current.efi", "omarchy.efi"),
-                            ("boot/dtbs/latest", "qcom"), ("boot/dtbs/qcom/loop", ".."),
+                            ("boot/memtest86+/latest", "efi"), ("boot/memtest86+/efi/loop", ".."),
                             ("boot/EFI/gone.efi", "missing.efi")]
         self.mounts.append(
             {"target": str(self.target / "boot"), "source": "/dev/vda1", "fstype": "vfat",
@@ -278,7 +278,7 @@ class InstallRootImageDdTest(unittest.TestCase):
         boot = self.target / "boot"
         self.assertEqual((boot / "current.efi").read_text(), "boot/kernel.efi")
         self.assertEqual((boot / "EFI/current.efi").read_text(), "boot/EFI/omarchy.efi")
-        self.assertEqual((boot / "dtbs/latest/a.dtb").read_text(), "boot/dtbs/qcom/a.dtb")
+        self.assertEqual((boot / "memtest86+/latest/memtest.efi").read_text(), "boot/memtest86+/efi/memtest.efi")
         self.assertFalse(any(p.is_symlink() for p in boot.rglob("*")))
         self.assertFalse(os.path.lexists(boot / "EFI/gone.efi"))
         self.assertEqual(list((self.ctx.state_dir / "image-top" / "@" / "boot").iterdir()), [])
@@ -299,7 +299,7 @@ class InstallRootImageDdTest(unittest.TestCase):
     def test_an_esp_mounted_inside_another_fat_mount_keeps_its_own_files(self):
         # FAT at /boot and at /boot/efi: each gets what the image held under
         # it, and the outer one leaves the inner mountpoint to it.
-        self.image_files = ["boot/dtbs/qcom/a.dtb", "boot/efi/EFI/BOOT/BOOTAA64.EFI"]
+        self.image_files = ["boot/memtest86+/efi/memtest.efi", "boot/efi/EFI/BOOT/BOOTX64.EFI"]
         self.mounts += [
             {"target": str(self.target / "boot"), "source": "/dev/vda1", "fstype": "vfat",
              "options": "rw,relatime,fmask=0077"},
@@ -307,9 +307,9 @@ class InstallRootImageDdTest(unittest.TestCase):
              "options": "rw,relatime,fmask=0077"},
         ]
         self.install()
-        self.assertEqual((self.target / "boot/dtbs/qcom/a.dtb").read_text(), "boot/dtbs/qcom/a.dtb")
-        self.assertEqual((self.target / "boot/efi/EFI/BOOT/BOOTAA64.EFI").read_text(),
-                         "boot/efi/EFI/BOOT/BOOTAA64.EFI")
+        self.assertEqual((self.target / "boot/memtest86+/efi/memtest.efi").read_text(), "boot/memtest86+/efi/memtest.efi")
+        self.assertEqual((self.target / "boot/efi/EFI/BOOT/BOOTX64.EFI").read_text(),
+                         "boot/efi/EFI/BOOT/BOOTX64.EFI")
         at_boot = self.ctx.state_dir / "image-top" / "@" / "boot"
         self.assertEqual([p.name for p in at_boot.iterdir()], ["efi"])
         self.assertEqual(list((at_boot / "efi").iterdir()), [])
