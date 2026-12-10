@@ -54,9 +54,9 @@ from .phases import write_state
 from .ui import error, info
 
 
-# Package targets are written by builder/build-iso.sh. Stable ISOs use the
-# stable package names, while dev/local-source ISOs install the dev package
-# names explicitly instead of relying on provides=omarchy resolution.
+# Package targets are written by builder/build-iso.sh; without them the
+# installer falls back to the release package names, the only ones [nomarchy]
+# publishes.
 def _iso_ref() -> str:
     if ref := os.environ.get("OMARCHY_ISO_REF"):
         return ref.strip()
@@ -72,13 +72,6 @@ def _iso_ref() -> str:
 
 
 def _default_package_targets() -> dict[str, str]:
-    if _iso_ref() in {"dev", "local"}:
-        return {
-            "runtime": "omarchy-dev",
-            "settings": "omarchy-settings-dev",
-            "nvim": "omarchy-nvim",
-        }
-
     return {
         "runtime": "omarchy",
         "settings": "omarchy-settings",
@@ -2285,14 +2278,12 @@ def _run_target_setup_command(ctx: InstallContext, cmd: list[str], *, user: str 
         with ctx.log_path.open("a", encoding="utf-8") as log:
             log.write(f"[orchestrator] WARNING: failed to bind unified setup log: {exc}\n")
 
-    mirror_channel = _read_omarchy_mirror()
     env_extras = [
         "OMARCHY_PATH=/usr/share/omarchy",
         "OMARCHY_INSTALL=/usr/share/omarchy/install",
         f"OMARCHY_INSTALL_USER={ctx.username}",
         f"OMARCHY_START_TIME={omarchy_start_time}",
         f"OMARCHY_START_EPOCH={omarchy_start_epoch}",
-        f"OMARCHY_MIRROR={mirror_channel}",
         f"OMARCHY_ISO_REF={_iso_ref()}",
         f"OMARCHY_RUNTIME_PACKAGE={_omarchy_runtime_package()}",
         f"OMARCHY_SETTINGS_PACKAGE={_omarchy_settings_package()}",
@@ -2889,11 +2880,6 @@ def configure_dns_resolver(ctx: InstallContext) -> None:
     resolv_conf.parent.mkdir(parents=True, exist_ok=True)
     resolv_conf.unlink(missing_ok=True)
     resolv_conf.symlink_to(target)
-
-
-def _read_omarchy_mirror() -> str:
-    p = Path("/root/omarchy_mirror")
-    return p.read_text().strip() if p.exists() else "stable"
 
 
 # ─────────────────────────────────────────────────────────────────────────────

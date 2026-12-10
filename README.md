@@ -225,7 +225,7 @@ To add a string, put it in `en.json` and print it with `t <key> [args]`, where `
 
 ## Creating the ISO
 
-Run `./bin/omarchy-iso-make`; output goes into `./release`. Nomarchy builds x86_64 ISOs only. An ISO always uses `omarchy` and `omarchy-settings` from `[nomarchy]` and Arch's own mirrors (`configs/pacman-online-stable.conf`): there is a single channel, so `--edge`, `--dev` and `--rc` only set the ISO's ref, which its file name carries and the installer passes on to the runtime's setup.
+Run `./bin/omarchy-iso-make`; output goes into `./release`. Nomarchy builds x86_64 ISOs only. An ISO always uses `omarchy` and `omarchy-settings` from `[nomarchy]` and Arch's own mirrors (`configs/pacman-online.conf`): there is a single package channel. `--rc` names a release candidate's ISO, and `--local-source` builds the Omarchy packages from local checkouts; both only change the ISO's ref, which its file name carries.
 
 For local development, build the ISO from sibling checkouts:
 

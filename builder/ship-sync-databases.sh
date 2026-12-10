@@ -32,7 +32,7 @@ fi
 runtime="$root/usr/share/omarchy"
 mapfile -t repos < <(
   {
-    find "$runtime/default/pacman" -name 'pacman-*.conf' -print0 2>/dev/null | xargs -0r cat
+    find "$runtime/default/pacman" -name 'pacman*.conf' -print0 2>/dev/null | xargs -0r cat
   } | sed -n 's/^\[\([^]]*\)\][[:space:]]*$/\1/p' | grep -vx options | sort -u
 )
 if (( ${#repos[@]} == 0 )); then

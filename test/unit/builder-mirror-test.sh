@@ -20,7 +20,7 @@ declare -F channel_core_server >/dev/null || fail "the builder has no channel_co
 
 # The online configuration names a mirror for [core], and that is what the
 # build container is given.
-server=$(channel_core_server "$ROOT/configs/pacman-online-stable.conf") || fail "no [core] mirror"
+server=$(channel_core_server "$ROOT/configs/pacman-online.conf") || fail "no [core] mirror"
 [[ $server == 'Server = https://geo.mirror.pkgbuild.com/$repo/os/$arch' ]] || fail "[core] is $server"
 echo "ok - [core] is Arch's own mirror"
 
@@ -37,7 +37,7 @@ setup=$(sed -n '/^core_server=/,/pacman --noconfirm -Sy archlinux-keyring/p' "$b
 mirrorlist="$work/mirrorlist"
 printf 'Server = https://mirror.example.org/$repo/os/$arch\n' >"$mirrorlist"
 step=$(sed -n '/channel_core_server "\$online_pacman_conf"/,/\/etc\/pacman.d\/mirrorlist$/p' <<<"$setup" | sed "s|/etc/pacman.d/mirrorlist|$mirrorlist|")
-online_pacman_conf="$ROOT/configs/pacman-online-stable.conf"
+online_pacman_conf="$ROOT/configs/pacman-online.conf"
 eval "$step"
 servers=$(grep '^Server' "$mirrorlist")
 [[ $(head -n1 <<<"$servers") == 'Server = https://geo.mirror.pkgbuild.com/$repo/os/$arch' ]] \

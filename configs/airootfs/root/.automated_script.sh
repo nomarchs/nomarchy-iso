@@ -12,7 +12,6 @@ set -euo pipefail
 
 [[ $(tty) == /dev/tty1 ]] || exit 0
 
-export OMARCHY_MIRROR="$(cat /root/omarchy_mirror)"
 if [[ -f /root/omarchy_iso_ref ]]; then
   export OMARCHY_ISO_REF="$(cat /root/omarchy_iso_ref)"
 fi
