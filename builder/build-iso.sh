@@ -3,13 +3,11 @@
 set -e
 
 OMARCHY_ISO_REF="${OMARCHY_ISO_REF:-quattro}"
-# Nomarchy has a single channel.
-OMARCHY_MIRROR=stable
 
 source /builder/node-release.sh
 
 # The online pacman configuration drives every package download below.
-online_pacman_conf="/configs/pacman-online-${OMARCHY_MIRROR}.conf"
+online_pacman_conf="/configs/pacman-online.conf"
 
 # [nomarchy] publishes no -dev builds, so every ref, local source included,
 # installs the published omarchy and omarchy-settings unless overridden.
@@ -102,7 +100,6 @@ rm -rf "$build_cache_dir/airootfs/etc/xdg/reflector"
 cp -r /configs/* "$build_cache_dir/"
 install -Dm755 /usr/local/bin/omarchy-image-write "$build_cache_dir/airootfs/usr/local/bin/omarchy-image-write"
 mkdir -p "$build_cache_dir/airootfs/usr/share/omarchy-iso"
-echo "$OMARCHY_MIRROR" > "$build_cache_dir/airootfs/root/omarchy_mirror"
 echo "$OMARCHY_ISO_REF" > "$build_cache_dir/airootfs/root/omarchy_iso_ref"
 
 # The live kernel's archiso initramfs.
@@ -131,7 +128,6 @@ if [[ ${OMARCHY_INSTALL_DEBUG:-} == "1" ]]; then
     echo "debug=1"
     echo "built_at=$(date -Is)"
     echo "ref=$OMARCHY_ISO_REF"
-    echo "mirror=$OMARCHY_MIRROR"
     echo "runtime_package=$OMARCHY_RUNTIME_PACKAGE"
     echo "settings_package=$OMARCHY_SETTINGS_PACKAGE"
     echo "nvim_package=$OMARCHY_NVIM_PACKAGE"

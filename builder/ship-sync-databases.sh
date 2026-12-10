@@ -32,11 +32,11 @@ fi
 runtime="$root/usr/share/omarchy"
 mapfile -t repos < <(
   {
-    find "$runtime/default/pacman" -name 'pacman-*.conf' -print0 2>/dev/null | xargs -0r cat
+    find "$runtime/default/pacman" -name 'pacman*.conf' -print0 2>/dev/null | xargs -0r cat
   } | sed -n 's/^\[\([^]]*\)\][[:space:]]*$/\1/p' | grep -vx options | sort -u
 )
 if (( ${#repos[@]} == 0 )); then
-  echo "ERROR: no pacman.conf templates under $runtime/default/pacman" >&2
+  echo "ERROR: no pacman.conf template under $runtime/default/pacman" >&2
   exit 1
 fi
 
