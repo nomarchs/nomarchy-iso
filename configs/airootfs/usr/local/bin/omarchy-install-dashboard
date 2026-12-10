@@ -689,37 +689,9 @@ render_failure_log_tail() {
   done
 }
 
-find_log_uploader() {
-  local candidate
-  for candidate in omarchy-upload-log /usr/local/bin/omarchy-upload-log /usr/bin/omarchy-upload-log /mnt/usr/bin/omarchy-upload-log; do
-    if [[ $candidate == */* ]]; then
-      [[ -x $candidate ]] && { printf '%s' "$candidate"; return 0; }
-    elif command -v "$candidate" >/dev/null 2>&1; then
-      command -v "$candidate"
-      return 0
-    fi
-  done
-  return 1
-}
-
 prompt_enter() {
   printf '\n%s' "$(t failure.pressEnter)" >"$TTY_PATH"
   IFS= read -r _ <"$TTY_PATH" || true
-}
-
-upload_failure_log() {
-  local uploader
-  printf '%s%s' "$SHOW_CURSOR" "$CLEAR" >"$TTY_PATH" 2>/dev/null || true
-  if uploader=$(find_log_uploader); then
-    "$uploader" install >"$TTY_PATH" 2>&1 || true
-  else
-    {
-      t failure.noUploader; echo
-      t failure.installLog "$LOG_FILE"; echo
-      [[ -f /mnt/var/log/omarchy-install.log ]] && { t failure.targetLog /mnt/var/log/omarchy-install.log; echo; }
-    } >"$TTY_PATH"
-  fi
-  prompt_enter
 }
 
 view_failure_log() {
@@ -808,7 +780,7 @@ render_failure() {
 }
 
 failure_menu() {
-  local choice uploader
+  local choice
   local -a choices
 
   [[ ${OMARCHY_UI_FAILURE_ACTION:-} == "exit" ]] && return 0
@@ -817,11 +789,7 @@ failure_menu() {
   interactive || return 0
 
   while true; do
-    uploader=""
-    uploader=$(find_log_uploader || true)
-    choices=()
-    [[ -n $uploader ]] && choices+=("$(t failure.upload)"$'\t'upload)
-    choices+=(
+    choices=(
       "$(t failure.viewLog)"$'\t'view
       "$(t failure.shell)"$'\t'shell
       "$(t failure.reboot)"$'\t'reboot
@@ -835,10 +803,6 @@ failure_menu() {
       <"$TTY_PATH" 2>"$TTY_PATH") || choice="shell"
 
     case "$choice" in
-      upload)
-        upload_failure_log
-        render_failure "${failure_status:-1}" "${failure_summary:-}" "${failure_media_diagnosis:-}" >"$TTY_PATH" 2>/dev/null || true
-        ;;
       view)
         view_failure_log
         render_failure "${failure_status:-1}" "${failure_summary:-}" "${failure_media_diagnosis:-}" >"$TTY_PATH" 2>/dev/null || true
@@ -861,7 +825,7 @@ sanitize_child_output() {
   # post-install success/reboot banner can be buffered until process exit and
   # appear after an Omarchy failure, which makes the unified log contradictory.
   # Keep that third-party banner out of Omarchy's support log; the raw
-  # archinstall log is still uploaded separately by omarchy-upload-log.
+  # archinstall log stays in /var/log/archinstall.
   sed -u \
     -e $'s/\x1b\\[[0-9;?]*[A-Za-z]//g' \
     -e '/^Activating systemd-timesyncd for time synchronization using Arch Linux and ntp.org NTP servers$/d' \
