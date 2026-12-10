@@ -1,9 +1,11 @@
 #!/bin/bash
 #
-# Unit tests for the checksum sidecar omarchy-iso-release writes and
-# omarchy-iso-upload ships. Both scripts derive everything from their own
-# location and their argument, so each case runs against a throwaway sandbox
-# with the real script copied in and rclone/sign/upload stubbed out.
+# Unit tests for omarchy-iso-release: the name it gives the ISO, the checksum
+# sidecar it writes, and the publish commands it prints instead of signing or
+# uploading anything itself. The script derives everything from its own
+# location and its arguments, so each case runs against a throwaway sandbox
+# with the real script copied in, and every tool that could sign, upload or
+# reach another machine stubbed out to record that it was called.
 
 set -euo pipefail
 
@@ -32,37 +34,24 @@ mkdir -p "$sandbox/bin" "$sandbox/release" "$work/stubs"
 cp "$ROOT/bin/omarchy-iso-release" "$sandbox/bin/"
 printf 'not really an iso\n' >"$sandbox/release/omarchy-2099.01.01-x86_64-quattro.iso"
 
-cat >"$work/stubs/omarchy-iso-sign" <<'STUB'
+# Signing happens on nomarchs1 and the upload is the maintainer's to run, so
+# none of these may be called by the release itself.
+for tool in omarchy-iso-sign omarchy-iso-upload rclone gpg op ssh scp rsync curl; do
+  cat >"$work/stubs/$tool" <<STUB
 #!/bin/bash
-printf 'signature\n' >"$1.sig"
+printf '%s %s\\n' "$tool" "\$*" >>"\$TEST_LOG"
 STUB
-
-cat >"$work/stubs/omarchy-iso-upload" <<'STUB'
-#!/bin/bash
-printf 'upload %s\n' "$*" >>"$TEST_LOG"
-STUB
-
-# Log one argument per field rather than "$*": the point of several cases below
-# is that a path survives as a single argument, which "$*" cannot show.
-cat >"$work/stubs/rclone" <<'STUB'
-#!/bin/bash
-printf 'rclone'
-printf '|%s' "$@"
-printf '\n'
-[[ -n ${RCLONE_FAIL_ON:-} && $* == *"$RCLONE_FAIL_ON"* ]] && exit 1
-exit 0
-STUB
-
+done
 chmod +x "$work/stubs"/*
 
 export TEST_LOG="$work/log"
 : >"$TEST_LOG"
 
-run_upload() {
-  PATH="$work/stubs:$PATH" "$ROOT/bin/omarchy-iso-upload" "$@" >"$work/rclone-log" 2>"$work/upload-err"
+run_release() {
+  PATH="$work/stubs:$PATH" "$sandbox/bin/omarchy-iso-release" "$@"
 }
 
-PATH="$work/stubs:$PATH" "$sandbox/bin/omarchy-iso-release" --no-make 9.9.9 >/dev/null
+run_release --no-make 9.9.9 >"$work/out"
 
 release_iso="$sandbox/release/omarchy-9.9.9.iso"
 checksum_file="$release_iso.sha256"
@@ -78,6 +67,42 @@ actual="$(cat "$checksum_file")"
 [[ $actual == "$expected" ]] ||
   fail "the checksum names the ISO alone" "expected: $expected"$'\n'"actual:   $actual"
 pass "the checksum names the ISO alone"
+
+[[ ! -s $TEST_LOG ]] ||
+  fail "release neither signs, uploads nor connects anywhere" "$(cat "$TEST_LOG")"
+[[ ! -e $release_iso.sig ]] ||
+  fail "release leaves no signature behind" "found: $release_iso.sig"
+pass "release neither signs, uploads nor connects anywhere"
+
+# The printed commands are the publish step, so they have to be exactly the
+# ones nomarchy-publish-iso on nomarchs1 expects, with a placeholder login.
+host="<user>@nomarchs1.nomarchy.dev"
+for line in \
+  "  ssh -p 2022 $host mkdir -p /tmp/nomarchy-iso-inbox" \
+  "  scp -P 2022 $release_iso $release_iso.sha256 $host:/tmp/nomarchy-iso-inbox/" \
+  "  sudo nomarchy-publish-iso /tmp/nomarchy-iso-inbox/omarchy-9.9.9.iso" \
+  "  rm -rf /tmp/nomarchy-iso-inbox" \
+  "  https://iso.nomarchy.dev/omarchy-9.9.9.iso" \
+  "  https://iso2.nomarchy.dev/omarchy-9.9.9.iso"; do
+  grep -qxF -- "$line" "$work/out" ||
+    fail "release prints the publish commands and URLs" "missing: $line"$'\n'"$(cat "$work/out")"
+done
+pass "release prints the publish commands and URLs"
+
+NOMARCHY_ISO_SSH=me@example.test run_release --no-make 9.9.9 >"$work/out"
+grep -qxF "  ssh -p 2022 me@example.test mkdir -p /tmp/nomarchy-iso-inbox" "$work/out" ||
+  fail "NOMARCHY_ISO_SSH sets the login in the printed commands" "$(cat "$work/out")"
+pass "NOMARCHY_ISO_SSH sets the login in the printed commands"
+
+# An unnumbered candidate gets -rc; a numbered one is already its own name.
+printf 'not really an iso\n' >"$sandbox/release/omarchy-2099.01.01-x86_64-rc.iso"
+run_release --no-make --rc 9.9.9 >/dev/null
+[[ -f $sandbox/release/omarchy-9.9.9-rc.iso && -f $sandbox/release/omarchy-9.9.9-rc.iso.sha256 ]] ||
+  fail "an unnumbered candidate is named -rc" "$(ls "$sandbox/release")"
+run_release --no-make --rc 9.9.9rc2 >/dev/null
+[[ -f $sandbox/release/omarchy-9.9.9rc2.iso && ! -e $sandbox/release/omarchy-9.9.9rc2-rc.iso ]] ||
+  fail "a numbered candidate keeps its own name" "$(ls "$sandbox/release")"
+pass "release candidates keep their naming"
 
 (cd "$sandbox/release" && sha256sum -c --status omarchy-9.9.9.iso.sha256) ||
   fail "sha256sum -c verifies the ISO from its own directory"
@@ -101,7 +126,7 @@ cp "$sandbox/release/omarchy-2099.01.02-x86_64-quattro.iso" "$sandbox/release/om
 chmod 000 "$sandbox/release/omarchy-8.8.8.iso"
 
 set +e
-PATH="$work/stubs:$PATH" "$sandbox/bin/omarchy-iso-release" --no-make 8.8.8 >/dev/null 2>&1
+run_release --no-make 8.8.8 >/dev/null 2>&1
 release_status=$?
 set -e
 chmod 644 "$sandbox/release/omarchy-8.8.8.iso"
@@ -111,65 +136,3 @@ chmod 644 "$sandbox/release/omarchy-8.8.8.iso"
 [[ "$(cat "$stale")" == "deadbeef  omarchy-8.8.8.iso" ]] ||
   fail "a failed checksum leaves no half-written sidecar" "$(cat "$stale")"
 pass "release stops when the ISO cannot be checksummed"
-
-# Uploading: both sidecars go up with the ISO, and a missing one is skipped
-# rather than handed to rclone as a path that does not exist.
-export HOME="$work/home"
-mkdir -p "$HOME/.config/rclone"
-: >"$HOME/.config/rclone/rclone.conf"
-
-# A space in the path is the case that tells a quoted argument from an unquoted
-# one, so every upload case runs from a directory that has one.
-mkdir -p "$work/release builds"
-upload_iso="$work/release builds/omarchy-9.9.9.iso"
-printf 'not really an iso\n' >"$upload_iso"
-printf 'signature\n' >"$upload_iso.sig"
-printf 'checksum\n' >"$upload_iso.sha256"
-
-run_upload "$upload_iso"
-
-for suffix in "" ".sig" ".sha256"; do
-  grep -qxF "rclone|copy|$upload_iso$suffix|Omarchy:omarchy/|-P" "$work/rclone-log" ||
-    fail "upload ships the ISO, its signature and its checksum, path spaces intact" \
-      "$(cat "$work/rclone-log")"
-done
-pass "upload ships the ISO, its signature and its checksum, path spaces intact"
-
-rm "$upload_iso.sig"
-run_upload "$upload_iso"
-
-if grep -qF ".sig" "$work/rclone-log"; then
-  fail "upload skips a sidecar that is not there" "$(cat "$work/rclone-log")"
-fi
-grep -qF "$upload_iso.sha256" "$work/rclone-log" ||
-  fail "upload still ships the checksum without a signature" "$(cat "$work/rclone-log")"
-pass "upload skips a sidecar that is not there"
-
-# A failed copy has to fail the upload even when a later copy succeeds, or a
-# release reports success having published an ISO nobody can download.
-printf 'signature\n' >"$upload_iso.sig"
-set +e
-RCLONE_FAIL_ON=".sig" run_upload "$upload_iso"
-upload_status=$?
-set -e
-(( upload_status != 0 )) ||
-  fail "a failed sidecar copy fails the upload" "$(cat "$work/rclone-log")"
-grep -qF "$upload_iso.sha256" "$work/rclone-log" ||
-  fail "a failed sidecar copy still attempts the rest" "$(cat "$work/rclone-log")"
-pass "a failed sidecar copy fails the upload without skipping the rest"
-
-set +e
-RCLONE_FAIL_ON="omarchy-9.9.9.iso" run_upload "$upload_iso"
-upload_status=$?
-set -e
-(( upload_status != 0 )) ||
-  fail "a failed ISO copy fails the upload" "$(cat "$work/rclone-log")"
-pass "a failed ISO copy fails the upload"
-
-# Publishing an ISO nobody can verify is the thing this change exists to stop,
-# so the uploader says so out loud rather than exiting quietly.
-rm "$upload_iso.sha256"
-run_upload "$upload_iso"
-grep -qF "nobody can verify" "$work/upload-err" ||
-  fail "upload warns when there is no checksum to publish" "$(cat "$work/upload-err")"
-pass "upload warns when there is no checksum to publish"

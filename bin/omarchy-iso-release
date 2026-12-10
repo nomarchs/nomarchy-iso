@@ -1,8 +1,16 @@
 #!/bin/bash
 
+# Builds a release ISO, names it and writes its checksum, then prints how to
+# publish it. Nothing is signed or uploaded from here: the signing key lives
+# only on nomarchs1, where nomarchy-publish-iso verifies the checksum, signs
+# the ISO and puts it on both mirrors.
+#
+# NOMARCHY_ISO_SSH sets the login the printed commands use
+# (default: <user>@nomarchs1.nomarchy.dev, to be filled in by hand).
+
 # A failed step must stop the release: without this, a make that dies (say,
-# docker permission denied) falls through to signing and uploading whatever
-# stale ISO release/ already holds, under the new release's name.
+# docker permission denied) falls through to naming whatever stale ISO
+# release/ already holds as the new release.
 set -e
 
 MAKE_ARGS=()
@@ -44,7 +52,7 @@ fi
 
 # A version that already numbers its candidate (4.0.2rc2) is the complete
 # artifact name; the bare -rc suffix exists only for an unnumbered candidate.
-# Without this, every candidate of a train uploads over the same
+# Without this, every candidate of a train is published as the same
 # omarchy-X.Y.Z-rc.iso and testers cannot tell which rc they are holding.
 if [[ $BUILD_VERSION == *rc* ]]; then
   RELEASE_SUFFIX=""
@@ -61,13 +69,9 @@ else
   echo -e "\e[31mSkipping remaking ISOs\e[0m"
 fi
 
-# Sign and upload ISO
 latest_iso=$(\ls -t "$BUILD_RELEASE_PATH"/*"x86_64-$ISO_REF".iso | head -n1)
 release_iso="$BUILD_RELEASE_PATH/omarchy-$BUILD_VERSION$RELEASE_SUFFIX.iso"
 cp "$latest_iso" "$release_iso"
-
-echo -e "\e[32mSigning $ISO_REF ISO\e[0m"
-omarchy-iso-sign "$release_iso"
 
 # The checksum sidecar names the ISO alone, never the build path: it is
 # downloaded next to the ISO and has to verify with `sha256sum -c` from
@@ -82,10 +86,24 @@ if [[ -z $iso_sha ]] || ! printf '%s  %s\n' "$iso_sha" "${release_iso##*/}" >"$r
 fi
 echo -e "\e[32mSHA256 for $ISO_REF ISO: $iso_sha\e[0m"
 
-omarchy-iso-upload "$release_iso"
+iso_name=${release_iso##*/}
+ssh_target=${NOMARCHY_ISO_SSH:-<user>@nomarchs1.nomarchy.dev}
+inbox=/tmp/nomarchy-iso-inbox
 
-# The whole point of a release is handing someone this pair.
-echo -e "\e[32mReleased $ISO_REF ISO $BUILD_VERSION\e[0m"
-echo "  URL:    https://iso.omarchy.org/${release_iso##*/}"
-echo "  SHA256: $iso_sha"
+# The whole point of a release is handing someone this pair; the commands
+# below are what puts it where they can fetch it.
+echo -e "\e[32mBuilt $ISO_REF ISO $BUILD_VERSION (not published yet)\e[0m"
 echo "  Local:  $release_iso"
+echo "  SHA256: $iso_sha"
+echo
+echo "Publish it from nomarchs1 (the signing key lives only there):"
+echo
+echo "  ssh -p 2022 $ssh_target mkdir -p $inbox"
+echo "  scp -P 2022 $(printf '%q' "$release_iso") $(printf '%q' "$release_iso.sha256") $ssh_target:$inbox/"
+echo "  # on nomarchs1, signing key unlocked:"
+echo "  sudo nomarchy-publish-iso $inbox/$(printf '%q' "$iso_name")"
+echo "  rm -rf $inbox"
+echo
+echo "Once published, with .sig and .sha256 beside it:"
+echo "  https://iso.nomarchy.dev/$iso_name"
+echo "  https://iso2.nomarchy.dev/$iso_name"
