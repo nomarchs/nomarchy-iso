@@ -64,7 +64,7 @@ export FORCE_COLOR=1
 if [[ ${OMARCHY_INSTALL_DEBUG:-} == "1" ]]; then
   echo "=== Omarchy ISO debug build ==="
   [[ -f /usr/share/omarchy-iso/build-info ]] && cat /usr/share/omarchy-iso/build-info
-  pacman -Q omarchy-settings omarchy-keyring 2>/dev/null || true
+  pacman -Q omarchy-settings nomarchy-keyring omarchy-keyring 2>/dev/null || true
   echo "================================"
 fi
 

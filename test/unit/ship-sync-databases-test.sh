@@ -6,7 +6,7 @@
 # indexes in: every repository the runtime's pacman.conf templates and hardware
 # scripts name, none of the build-only ones, offline.db left alone, and the
 # build stopped rather than shipping an image without [core], [extra] or
-# [omarchy].
+# the runtime's own repository ([nomarchy] on x86_64, [omarchy] on aarch64).
 
 set -uo pipefail
 
@@ -31,7 +31,7 @@ fixture() {
   local runtime="$WORK/root/usr/share/omarchy"
   mkdir -p "$runtime/default/pacman/aarch64" "$runtime/install/hardware" \
     "$WORK/root/var/lib/pacman/sync" "$WORK/sync"
-  printf '[options]\nArchitecture = auto\n\n[omarchy]\n[core]\n[extra]\n[multilib]\n' \
+  printf '[options]\nArchitecture = auto\n\n[core]\n[extra]\n[multilib]\n[nomarchy]\n' \
     >"$runtime/default/pacman/pacman-stable.conf"
   printf '[options]\n[omarchy]\n[core]\n[extra]\n[alarm]\n' >"$runtime/default/pacman/aarch64/pacman-stable.conf"
   printf "cat >> /etc/pacman.conf <<'EOF'\n\n[arch-mact2]\nSigLevel = Never\nEOF\n" \
@@ -45,11 +45,11 @@ fixture() {
 }
 shipped() { (cd "$WORK/root/var/lib/pacman/sync" && ls | tr '\n' ' ' | sed 's/ $//'); }
 
-fixture omarchy core extra multilib arch-mact2 platform aur
+fixture nomarchy core extra multilib arch-mact2 platform aur
 bash "$TOOL" "$WORK/root" "$WORK/sync" >/dev/null
 check "x86: exit status" 0 $?
 check "x86: the runtime's repositories, offline.db kept, build-only ones and one a hardware script adds left behind" \
-  "core.db extra.db multilib.db offline.db omarchy.db" "$(shipped)"
+  "core.db extra.db multilib.db nomarchy.db offline.db" "$(shipped)"
 check "x86: the index keeps its mtime" \
   "$(stat -c %Y "$WORK/sync/core.db")" "$(stat -c %Y "$WORK/root/var/lib/pacman/sync/core.db")"
 
@@ -61,7 +61,11 @@ check "aarch64: [alarm] shipped, the file:// [platform] bundle and [aur] not" \
 
 fixture core extra
 bash "$TOOL" "$WORK/root" "$WORK/sync" >/dev/null 2>&1
-check "no omarchy.db: the build stops" 1 $?
+check "neither nomarchy.db nor omarchy.db: the build stops" 1 $?
+
+fixture nomarchy core
+bash "$TOOL" "$WORK/root" "$WORK/sync" >/dev/null 2>&1
+check "no extra.db: the build stops" 1 $?
 
 fixture omarchy core extra
 rm -rf "$WORK/root/usr/share/omarchy/default/pacman"

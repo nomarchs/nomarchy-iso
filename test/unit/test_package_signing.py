@@ -46,10 +46,11 @@ class TargetKeyringTest(unittest.TestCase):
     def test_aarch64_populates_the_arch_linux_arm_keys(self):
         self.assertIn("--populate archlinux omarchy archlinuxarm", self.script("aarch64"))
 
-    def test_x86_64_does_not(self):
+    def test_x86_64_trusts_nomarchy_and_not_arm_or_omarchy(self):
         script = self.script("x86_64")
-        self.assertIn("--populate archlinux omarchy", script)
+        self.assertIn("--populate archlinux nomarchy", script)
         self.assertNotIn("archlinuxarm", script)
+        self.assertNotIn(" omarchy", script)
 
 
 class KeyringBeforeSystemFinalizerTest(unittest.TestCase):

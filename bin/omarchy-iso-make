@@ -186,6 +186,11 @@ mkdir -p "$BUILD_RELEASE_PATH"
 
 OMARCHY_ISO_REF="${OMARCHY_ISO_REF:-quattro}"
 OMARCHY_MIRROR="${OMARCHY_MIRROR:-stable}"
+# x86_64 has Nomarchy's single channel. The options that pick edge or rc pick
+# the channel on aarch64 only.
+if [[ $OMARCHY_ARCH == x86_64 ]]; then
+  OMARCHY_MIRROR=stable
+fi
 
 DOCKER_ARGS=(
   --rm

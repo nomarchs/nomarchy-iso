@@ -214,12 +214,19 @@ def _root_image() -> Path:
 # from the runtime package. Checked right after the image is written so a
 # mismatched image fails here with a clear message instead of three phases
 # later.
-ROOT_IMAGE_REQUIRED_PACKAGES = ("limine", "omarchy-keyring")
+ROOT_IMAGE_REQUIRED_PACKAGES = ("limine",)
+
+
+def _repo_keyring_package() -> str:
+    """The keyring of the runtime's package repository: Nomarchy's on x86_64,
+    Omarchy's on aarch64, which still installs from Omarchy's repositories."""
+    return "omarchy-keyring" if platform.machine() == "aarch64" else "nomarchy-keyring"
 
 
 def _root_image_required_packages() -> list[str]:
     return [
         *ROOT_IMAGE_REQUIRED_PACKAGES,
+        _repo_keyring_package(),
         _omarchy_runtime_package(),
         _omarchy_settings_package(),
         _omarchy_nvim_package(),
@@ -1244,8 +1251,10 @@ def _start_target_keyring_init(ctx: InstallContext) -> None:
 def _target_keyrings() -> list[str]:
     """The keyrings the target's pacman must trust. Arch Linux ARM signs every
     package in its repositories, archlinux-keyring included, with its own build
-    keys, which only archlinuxarm-keyring carries; the aarch64 image holds it."""
-    keyrings = ["archlinux", "omarchy"]
+    keys, which only archlinuxarm-keyring carries; the aarch64 image holds it.
+    The runtime's repository is signed with the key its keyring package ships:
+    nomarchy on x86_64, omarchy on aarch64."""
+    keyrings = ["archlinux", _repo_keyring_package().removesuffix("-keyring")]
     if platform.machine() == "aarch64":
         keyrings.append("archlinuxarm")
     return keyrings

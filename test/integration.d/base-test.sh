@@ -852,9 +852,9 @@ EOF
     "mirror_config": {
         "custom_repositories": [],
         "custom_servers": [
-            {"url": "https://mirror.omarchy.org/\$repo/os/\$arch"},
-            {"url": "https://mirror.rackspace.com/archlinux/\$repo/os/\$arch"},
-            {"url": "https://geo.mirror.pkgbuild.com/\$repo/os/\$arch"}
+            {"url": "https://geo.mirror.pkgbuild.com/\$repo/os/\$arch"},
+            {"url": "https://fastly.mirror.pkgbuild.com/\$repo/os/\$arch"},
+            {"url": "https://mirror.rackspace.com/archlinux/\$repo/os/\$arch"}
         ],
         "mirror_regions": {},
         "optional_repositories": []
@@ -862,7 +862,7 @@ EOF
     "packages": [
         "base-devel",
         "git",
-        "omarchy-keyring",
+        "nomarchy-keyring",
         "$SETTINGS_PACKAGE",
         "$RUNTIME_PACKAGE"
     ],
@@ -882,19 +882,11 @@ EOF
   mcopy -i "$CIDATA_IMG" "$dir"/* ::/
 }
 
-# The edge/dev/local ISO installs the -dev packages, as builder/build-iso.sh
-# picks them; a stable ISO the plain ones. An aarch64 image with the N1x debug
-# key says -devssh in its name, which is no channel.
+# An x86_64 ISO installs omarchy and omarchy-settings whatever its ref:
+# [nomarchy] publishes no -dev builds (builder/build-iso.sh).
 detect_packages() {
-  local name
-  name=$(basename "$ISO")
-  name=${name/-devssh/}
-  RUNTIME_PACKAGE=omarchy-dev
-  SETTINGS_PACKAGE=omarchy-settings-dev
-  if [[ $name != *edge* && $name != *dev* && $name != *local* && $name != *pr* ]]; then
-    RUNTIME_PACKAGE=omarchy
-    SETTINGS_PACKAGE=omarchy-settings
-  fi
+  RUNTIME_PACKAGE=omarchy
+  SETTINGS_PACKAGE=omarchy-settings
 }
 
 # The firmware names what it starts on the serial port: the ISO's medium while
