@@ -10,8 +10,8 @@
 set -euo pipefail
 pr=$1 base=$2 conclusion=$3 run_url=$4 head_sha=$5
 
-# An artifact from before the test ran on two architectures has no suffix.
-arch_of() { case $1 in *-aarch64) echo aarch64 ;; *) echo x86_64 ;; esac; }
+# The architecture an artifact's name ends in; one without a suffix is x86_64's.
+arch_of() { local suffix=${1##*-}; if [[ $suffix =~ ^[0-9]+$ ]]; then echo x86_64; else echo "$suffix"; fi; }
 # architecture, artifacts -> that architecture's folder, or nothing
 folder() {
   local d
@@ -27,8 +27,7 @@ first() { [[ -n $1 ]] || return 0; { find "$1" -path "$2" 2>/dev/null || true; }
 build_s() { local f; f=$(first "$1" '*/build-seconds'); [[ -z $f ]] || tr -dc 0-9. <"$f"; }
 install_s() { local f; f=$(first "$1" '*/omarchy-install-timing.json'); [[ -z $f ]] || jq -r '.finished_at - .started_at' "$f" 2>/dev/null || true; }
 # "Startup finished in 2s (firmware) + 9s (loader) + 1min 3.2s (userspace) = …"
-# -> seconds, without the firmware's share: it is the VM's, and in the aarch64
-# VM it reads as the runner's uptime, minutes long.
+# -> seconds, without the firmware's share: it is the VM's.
 boot_s() {
   local f; f=$(first "$1" "$2"); [[ -n $f ]] || return 0
   head -1 "$f" | sed -e 's/.*finished in //' -e 's/ *=.*//' | tr '+' '\n' | grep -v firmware |
@@ -50,7 +49,7 @@ result() {
 }
 
 arches=()
-for arch in x86_64 aarch64; do [[ -z $(folder "$arch" "$pr") ]] || arches+=("$arch"); done
+for arch in x86_64; do [[ -z $(folder "$arch" "$pr") ]] || arches+=("$arch"); done
 
 status="passed"; [[ $conclusion == success ]] || status="**$conclusion**"
 echo '<!-- omarchy-install-test -->'
