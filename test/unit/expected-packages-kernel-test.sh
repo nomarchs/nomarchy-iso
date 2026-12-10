@@ -2,10 +2,9 @@
 #
 # The installer's progress bar divides by the package count the build resolves
 # for a target install: the root image's packages plus what the per-machine
-# delta adds. The kernel an install gets is the build's OMARCHY_KERNEL on every
-# architecture (the image carries it, so --needed adds nothing for it).
-# Counting stock `linux` on x86_64 adds a kernel no install gets, and aborts
-# the build the day the offline mirror stops carrying it.
+# delta adds. The kernel an install gets is Arch's linux (the image carries it,
+# so --needed adds nothing for it). Counting another kernel adds one no install
+# gets, and aborts the build the day the offline mirror stops carrying it.
 
 set -euo pipefail
 
@@ -33,20 +32,17 @@ mkdir -p "$build_cache_dir" "$image_localdb/local/base-3-3" "$image_localdb/loca
 image_packages=(base mkinitcpio)
 
 fail=0
-for arch in x86_64 aarch64; do
-  OMARCHY_ARCH=$arch OMARCHY_KERNEL=linux-omarchy
-  count=$(resolve_expected_packages)
-  asked=$(<"$work/targets")
-  if [[ $asked != linux-omarchy ]]; then
-    echo "$arch: the count resolves '$asked', not the kernel the install gets (linux-omarchy)"
-    fail=1
-  fi
-  # Two image packages, the kernel, one microcode package.
-  if [[ $count != 4 ]]; then
-    echo "$arch: expected 4 packages, got $count"
-    fail=1
-  fi
-done
+count=$(resolve_expected_packages)
+asked=$(<"$work/targets")
+if [[ $asked != linux ]]; then
+  echo "the count resolves '$asked', not the kernel the install gets (linux)"
+  fail=1
+fi
+# Two image packages, the kernel, one microcode package.
+if [[ $count != 4 ]]; then
+  echo "expected 4 packages, got $count"
+  fail=1
+fi
 (( fail == 0 )) || exit 1
 
-echo "ok: the expected package count resolves the build's kernel on x86_64 and aarch64"
+echo "ok: the expected package count resolves the kernel an install gets"

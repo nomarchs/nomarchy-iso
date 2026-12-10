@@ -8,14 +8,8 @@ iso_application="Omarchy Installer"
 iso_version="$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y.%m.%d)"
 install_dir="arch"
 buildmodes=('iso')
-# build-iso.sh exports OMARCHY_ARCH into the mkarchiso environment. aarch64
-# firmware is UEFI-only, so the BIOS syslinux boot mode is dropped there.
-arch="${OMARCHY_ARCH:-x86_64}"
-if [[ $arch == aarch64 ]]; then
-  bootmodes=('uefi.grub')
-else
-  bootmodes=('bios.syslinux' 'uefi.grub')
-fi
+arch="x86_64"
+bootmodes=('bios.syslinux' 'uefi.grub')
 pacman_conf="pacman-offline.conf"
 airootfs_image_type="squashfs"
 # Package archives in the offline mirror are already zstd-compressed. Storing
@@ -27,8 +21,7 @@ airootfs_image_type="squashfs"
 # on the page-fault path through a single stream (CONFIG_SQUASHFS_DECOMP_SINGLE),
 # where xz manages ~100MB/s against zstd's ~900MB/s, and the live root is read
 # cold on every boot: kernel, plymouth, systemd, python, archinstall, gum. The
-# whole ISO grows well under a percent for it, and with no x86 BCJ filter the
-# same options build the aarch64 image too.
+# whole ISO grows well under a percent for it.
 airootfs_image_tool_options=(
   '-comp' 'zstd'
   '-Xcompression-level' '19'
@@ -54,6 +47,5 @@ file_permissions=(
   ["/usr/local/bin/omarchy-luks-calibrate"]="0:0:755"
   ["/usr/local/bin/omarchy-iso-install"]="0:0:755"
   ["/usr/local/bin/omarchy-upload-log"]="0:0:755"
-  ["/usr/local/sbin/omarchy-n1x-live-probe"]="0:0:755"
   ["/var/cache/omarchy/mirror/offline/"]="0:0:775"
 )

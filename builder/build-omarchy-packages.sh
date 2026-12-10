@@ -80,8 +80,7 @@ for pkg in "${packages[@]}"; do
 done
 
 mkdir -p "$offline_mirror_dir"
-# Arch Linux ARM's makepkg.conf still produces .pkg.tar.xz, so match every
-# archive extension rather than assuming zstd.
+# Match every archive extension rather than assuming makepkg.conf's zstd.
 shopt -s nullglob
 package_files=("$work_dir"/*.pkg.tar.*)
 shopt -u nullglob
