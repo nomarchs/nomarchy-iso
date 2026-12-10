@@ -4,7 +4,7 @@
 # every package on the target machine.
 #
 # The target install is the same ~900 packages for everyone; only audio
-# firmware, Tailscale and the T2 kernel vary per machine. So pacstrap the
+# firmware and Tailscale vary per machine. So pacstrap the
 # invariant set once here, at build time, into a btrfs filesystem compressed at
 # a high zstd level (see IMAGE_COMPRESS below), shrink it, and pack the
 # filesystem image as independent 256 KiB zstd frames with a seek table
@@ -269,7 +269,7 @@ else
   image_kernel=$(<"$root/usr/lib/modules/${image_kver}/pkgbase")
   echo "$image_kernel" >"$root/var/lib/omarchy-iso/prebuilt-uki.kernel"
   # The early-loading modules configured when this UKI is built. A machine whose
-  # hardware scripts add to them (nvidia.sh, fix-t2.sh) builds its own UKI.
+  # hardware scripts add to them (nvidia.sh) builds its own UKI.
   { grep -hE '^\s*MODULES\s*\+?=' "$root"/etc/mkinitcpio.conf.d/*.conf 2>/dev/null || true; } |
     sed -E 's/\s+/ /g; s/^ //; s/ $//' | sort -u >"$root/var/lib/omarchy-iso/prebuilt-uki.modules"
   # The console keymap this UKI is built with. omarchy_hooks.conf runs the

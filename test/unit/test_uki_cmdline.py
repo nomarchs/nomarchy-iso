@@ -136,8 +136,7 @@ class EmbedBeforeTheHashTest(unittest.TestCase):
         firmware = types.SimpleNamespace(has_uefi=lambda: True)
         with mock.patch.object(phases_impl.subprocess, "run", run), \
              mock.patch.object(phases_impl, "arch", firmware), \
-             mock.patch.object(phases_impl, "info", lambda *_: None), \
-             mock.patch.object(phases_impl, "_is_apple_t2_hardware", lambda: False):
+             mock.patch.object(phases_impl, "info", lambda *_: None):
             phases_impl.finalize_limine_boot(ctx)
 
         self.assertEqual(len(hashed), 1, "limine-entry-tool --add-uki did not run once")
@@ -172,8 +171,7 @@ class PrebuiltUkiNameTest(unittest.TestCase):
         firmware = types.SimpleNamespace(has_uefi=lambda: True)
         with mock.patch.object(phases_impl.subprocess, "run", run), \
              mock.patch.object(phases_impl, "arch", firmware), \
-             mock.patch.object(phases_impl, "info", lambda *_: None), \
-             mock.patch.object(phases_impl, "_is_apple_t2_hardware", lambda: False):
+             mock.patch.object(phases_impl, "info", lambda *_: None):
             phases_impl.finalize_limine_boot(ctx)
 
         self.assertTrue((target / "boot/EFI/Linux/custom_linux-omarchy.efi").is_file())

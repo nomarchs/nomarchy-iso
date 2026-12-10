@@ -30,8 +30,8 @@ class KernelSelectionTest(unittest.TestCase):
         cases = [
             ("00:02.0 VGA compatible controller [0300]: Intel [8086:b080]", "linux"),
             ("00:01.0 Ethernet controller [0200]: Apple [106b:2001]", "linux"),
-            ("04:00.0 Mass storage controller [0180]: Apple [106b:1801]", "linux-t2"),
-            ("04:00.0 Mass storage controller [0180]: Apple [106b:1802]", "linux-t2"),
+            ("04:00.0 Mass storage controller [0180]: Apple [106b:1801]", "linux"),
+            ("04:00.0 Mass storage controller [0180]: Apple [106b:1802]", "linux"),
             ("", "linux"),
         ]
         for devices, expected in cases:
@@ -48,8 +48,8 @@ class KernelSelectionTest(unittest.TestCase):
         for vendor, device, expected in [
             ("0x8086", "0xb080", "linux"),
             ("0x106b", "0x2001", "linux"),
-            ("0x106b", "0x1801", "linux-t2"),
-            ("0x106b", "0x1802", "linux-t2"),
+            ("0x106b", "0x1801", "linux"),
+            ("0x106b", "0x1802", "linux"),
         ]:
             with self.subTest(device=device), tempfile.TemporaryDirectory() as tmp:
                 pci = Path(tmp)

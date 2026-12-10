@@ -48,8 +48,8 @@ shipped() { (cd "$WORK/root/var/lib/pacman/sync" && ls | tr '\n' ' ' | sed 's/ $
 fixture omarchy core extra multilib arch-mact2 platform aur
 bash "$TOOL" "$WORK/root" "$WORK/sync" >/dev/null
 check "x86: exit status" 0 $?
-check "x86: the runtime's repositories and the T2 one, offline.db kept, build-only ones left behind" \
-  "arch-mact2.db core.db extra.db multilib.db offline.db omarchy.db" "$(shipped)"
+check "x86: the runtime's repositories, offline.db kept, build-only ones and one a hardware script adds left behind" \
+  "core.db extra.db multilib.db offline.db omarchy.db" "$(shipped)"
 check "x86: the index keeps its mtime" \
   "$(stat -c %Y "$WORK/sync/core.db")" "$(stat -c %Y "$WORK/root/var/lib/pacman/sync/core.db")"
 

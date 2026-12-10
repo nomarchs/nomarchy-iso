@@ -98,7 +98,7 @@ for cfg in grub.cfg loopback.cfg; do
   src="$ROOT/configs/grub/$cfg"
   grep -Fqx 'set live_kernel=%KERNEL%' "$src" || fail "$cfg does not template the kernel"
   grep -Fq 'vmlinuz-%LIVE_KERNEL%' "$src" || fail "$cfg entries do not boot the selected kernel"
-  grep -Fq "if [ \"\${sys_vendor}\" == 'Apple Inc.' ]; then" "$src" || fail "$cfg boots linux-t2 on a machine Apple did not make"
+  grep -Eq 'linux-t2|sys_vendor' "$src" && fail "$cfg still picks a Mac kernel"
   grep -Fq '%BOOT_SPLASH_KERNEL_OPTIONS%%KERNEL_OPTIONS%' "$src" || fail "$cfg does not template boot options"
   grep -Fq -- "--id 'n1x-recovery'" "$src" || fail "$cfg lacks the N1x recovery entry"
   grep -Fq 'omarchy.n1x_recovery=1 acpi=nospcr' "$src" || fail "$cfg recovery entry lacks acpi=nospcr"
@@ -122,7 +122,6 @@ for cfg in grub.cfg loopback.cfg; do
         && fail "an aarch64 $cfg entry loads an initramfs Ventoy can't find by name"
     else
       grep -Fq 'n1x-recovery' "$fixture/$platform-$cfg" && fail "recovery entry leaked into the $platform $cfg"
-      grep -Fq "if [ \"\${sys_vendor}\" == 'Apple Inc.' ]; then" "$fixture/$platform-$cfg" || fail "the x86_64 $cfg no longer boots linux-t2 on a Mac"
       # Ventoy skips an initrd path with a variable in it, as on aarch64.
       grep -E '^\s*initrd\s' "$fixture/$platform-$cfg" | grep -F '$' && fail "an x86_64 $cfg entry loads an initramfs Ventoy can't find by name"
       # Every entry that boots the live kernel loads its initramfs through
@@ -130,9 +129,9 @@ for cfg in grub.cfg loopback.cfg; do
       entries=$(grep -c 'vmlinuz-${live_kernel} ' "$fixture/$platform-$cfg")
       ((entries > 0)) && [[ $(grep -cx '\s*live_initrd' "$fixture/$platform-$cfg") == "$entries" ]] \
         || fail "an x86_64 $cfg entry boots the live kernel without live_initrd"
-      # Each kernel loads its own initramfs. live_initrd is plain enough for
-      # bash to run, with initrd printing the path GRUB would load.
-      for kernel in linux-omarchy linux-t2; do
+      # The live kernel loads its own initramfs. live_initrd is plain enough
+      # for bash to run, with initrd printing the path GRUB would load.
+      for kernel in linux-omarchy; do
         # shellcheck disable=SC2034,SC2329 # used by the live_initrd under test
         chosen=$(initrd() { echo "$1"; }; eval "$(sed -n '/^function live_initrd {$/,/^}$/p' "$fixture/$platform-$cfg")"; live_kernel=$kernel; live_initrd)
         [[ $chosen == "/arch/boot/x86_64/initramfs-$kernel.img" ]] || fail "the x86_64 $cfg loads '$chosen' for $kernel"
