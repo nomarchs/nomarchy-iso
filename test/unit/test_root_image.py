@@ -491,7 +491,7 @@ class TargetKeyringUnitTest(unittest.TestCase):
             cmd[8],
             "pacman-key --gpgdir /mnt/etc/pacman.d/gnupg --init && "
             "pacman-key --gpgdir /mnt/etc/pacman.d/gnupg "
-            "--populate-from /mnt/usr/share/pacman/keyrings --populate archlinux omarchy",
+            "--populate-from /mnt/usr/share/pacman/keyrings --populate archlinux nomarchy",
         )
         self.assertNotIn("arch-chroot", cmd[8])
         self.assertIs(kwargs["stderr"], phases_impl.subprocess.STDOUT)

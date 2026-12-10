@@ -1251,8 +1251,10 @@ def _start_target_keyring_init(ctx: InstallContext) -> None:
 def _target_keyrings() -> list[str]:
     """The keyrings the target's pacman must trust. Arch Linux ARM signs every
     package in its repositories, archlinux-keyring included, with its own build
-    keys, which only archlinuxarm-keyring carries; the aarch64 image holds it."""
-    keyrings = ["archlinux", "omarchy"]
+    keys, which only archlinuxarm-keyring carries; the aarch64 image holds it.
+    The runtime's repository is signed with the key its keyring package ships:
+    nomarchy on x86_64, omarchy on aarch64."""
+    keyrings = ["archlinux", _repo_keyring_package().removesuffix("-keyring")]
     if platform.machine() == "aarch64":
         keyrings.append("archlinuxarm")
     return keyrings
