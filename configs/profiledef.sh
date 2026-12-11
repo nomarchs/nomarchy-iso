@@ -3,7 +3,7 @@
 
 iso_name="nomarchy"
 iso_label="NOMARCHY_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y%m)"
-iso_publisher="Nomarchy <https://omarchy.org>"
+iso_publisher="Nomarchy <https://github.com/nomarchs/nomarchy>"
 iso_application="Nomarchy Installer"
 iso_version="$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y.%m.%d)"
 install_dir="arch"

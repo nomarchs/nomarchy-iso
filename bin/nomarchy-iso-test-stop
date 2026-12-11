@@ -56,7 +56,7 @@ SSH_KEY="$BASE_DIR/id_ed25519"
 # what the caller wants before pulling anything down.
 if [[ -t 0 ]]; then
   if pgrep -f "bin/nomarchy-iso-test .*\.iso" >/dev/null; then
-    echo "Warning: an nomarchy-iso-test run appears to be in progress."
+    echo "Warning: a nomarchy-iso-test run appears to be in progress."
   fi
   if ! gum confirm "Stop test VM (pid $PID, ${PIDFILE#$REPO_DIR/})?"; then
     exit 0

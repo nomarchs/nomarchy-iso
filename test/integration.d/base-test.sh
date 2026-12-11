@@ -48,7 +48,7 @@ ENCRYPT="${NOMARCHY_INTEGRATION_ENCRYPT:-false}"
 # The console keymap the autoinstall asks for. With the default, us, a dropped
 # layout looks the same as a kept one. keymap-locale-test.sh checks that the
 # chosen layout reaches the target and the initramfs the LUKS passphrase
-# prompt runs from (upstream nomarchy#8196); it needs a non-us value here to
+# prompt runs from (upstream omarchy#8196); it needs a non-us value here to
 # assert anything.
 KB_LAYOUT="${NOMARCHY_INTEGRATION_KB_LAYOUT:-us}"
 
@@ -59,7 +59,7 @@ KB_LAYOUT="${NOMARCHY_INTEGRATION_KB_LAYOUT:-us}"
 # into; a caller typing into anything else sets it. type_text knows us and
 # uk: of what it sends, kbd's uk map moves only @ (Shift+') and ~ (Shift+#,
 # the key beside Enter). Other layouts move what every run types: de swaps y
-# and z, so the passphrase "nomarchy" arrives as "omarchz" and the unlock and
+# and z, so the passphrase "nomarchy" arrives as "nomarchz" and the unlock and
 # the console login fail. Teach type_text a layout's keys before allowing it
 # here.
 kb_layout_typeable() {
@@ -437,7 +437,7 @@ ssh_sudo() {
 # volume"; systemd-cryptsetup (the pre-built UKI's initramfs) asks "Please
 # enter passphrase for disk root". An initramfs mkinitcpio builds on the
 # machine (on BIOS, or for a layout the pre-built UKI lacks) asks with
-# Plymouth's lock field under the logo: OCR reads the logo ("NOMARCHY",
+# Plymouth's lock field under the logo: OCR reads the logo ("OMARCHY",
 # "OMARCHS" at this size, "0MMARCHY" with tesseract 5.5) and nothing else:
 # one short word around "arch". Once an encrypted run has
 # shown nothing but the logo for two samples in a row, nothing but that

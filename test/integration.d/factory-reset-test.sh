@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # Factory reset on a shared ESP: proves nomarchy-system-factory-reset hands a
-# machine on without destroying a dual-boot setup (basecamp/nomarchy#6847).
+# machine on without destroying a dual-boot setup (basecamp/omarchy#6847).
 # Dresses the installed ESP up as a dual-boot machine (Windows + a foreign
 # Linux, exactly what the reset must not destroy), runs a real factory reset,
 # and walks the first-boot setup that follows.

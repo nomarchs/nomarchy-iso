@@ -14,7 +14,7 @@
 #     while the UKI initramfs had us.map.gz and no vconsole.conf. A passphrase
 #     enrolled under a non-US layout is then untypeable at the prompt, locking
 #     the owner out of a fresh install with no recovery but reinstalling
-#     (upstream nomarchy#8196). Such an install builds its own UKI.
+#     (upstream omarchy#8196). Such an install builds its own UKI.
 #
 #   * build-root-image.sh pre-uncomments en_US.UTF-8 in locale.gen to skip
 #     0.77 s of locale-gen, but archinstall's set_locale only matches

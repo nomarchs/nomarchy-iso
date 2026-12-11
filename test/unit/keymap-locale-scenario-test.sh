@@ -60,23 +60,23 @@ initramfs() { # path keymap
 # then the snapshot entries.
 bios_boot() { # keymap
   rm -rf "$work/root"
-  initramfs "$work/root/boot/f00d/linux-omarchy/initramfs-linux-nomarchy" "$1"
-  initramfs "$work/root/boot/f00d/limine_history/initramfs-linux-nomarchy" us
+  initramfs "$work/root/boot/f00d/linux-omarchy/initramfs-linux-omarchy" "$1"
+  initramfs "$work/root/boot/f00d/limine_history/initramfs-linux-omarchy" us
   cat >"$work/root/boot/limine.conf" <<'EOF'
 /+Nomarchy
 comment: Nomarchy
   //linux-omarchy
   comment: kernel-id=linux-omarchy
   protocol: linux
-  path: boot():/f00d/linux-omarchy/vmlinuz-linux-nomarchy#abcd
-  module_path: boot():/f00d/linux-omarchy/initramfs-linux-nomarchy#abcd
+  path: boot():/f00d/linux-omarchy/vmlinuz-linux-omarchy#abcd
+  module_path: boot():/f00d/linux-omarchy/initramfs-linux-omarchy#abcd
   cmdline: root=UUID=test rw
      //Snapshots
      ///1 | 2026-10-01 00:00:00
      ////linux-omarchy
      protocol: linux
-     path: boot():/f00d/limine_history/vmlinuz-linux-nomarchy#abcd
-     module_path: boot():/f00d/limine_history/initramfs-linux-nomarchy#abcd
+     path: boot():/f00d/limine_history/vmlinuz-linux-omarchy#abcd
+     module_path: boot():/f00d/limine_history/initramfs-linux-omarchy#abcd
      cmdline: root=UUID=test rw rootflags=subvol=/@/.snapshots/1/snapshot
 EOF
 }
@@ -87,7 +87,7 @@ verify() { # firmware: run the scenario's checks, the failures into $FAILURES
 }
 
 rm -rf "$work/root"
-initramfs "$work/root/boot/EFI/Linux/nomarchy_linux-nomarchy.efi" uk
+initramfs "$work/root/boot/EFI/Linux/nomarchy_linux-omarchy.efi" uk
 verify uefi
 ((FAILURES == 0)) || fail "a UEFI install with the layout in its UKI failed: $(grep 'not ok' "$work/out")"
 echo "ok - a UEFI install is checked in its UKI"

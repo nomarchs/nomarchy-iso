@@ -62,7 +62,7 @@
   "abort.default": "Pemasangan dibatalkan",
   "abort.retry": "Anda bisa mencoba lagi nanti dengan menjalankan: %1",
   "progress.tipLine": "Tips: %1",
-  "progress.tip.menu": "Super + Space membuka menu Nomarchy untuk aplikasi, pengaturan, dan lainnya",
+  "progress.tip.menu": "Super + Space membuka menu Nomarchy: aplikasi, pengaturan, dan lainnya",
   "progress.tip.keybindings": "Super + K menampilkan semua pintasan tombol",
   "progress.tip.superKey": "Super adalah tombol Windows atau Command di keyboard Anda",
   "progress.tip.signPdfs": "Gunakan Xournal++ untuk menandatangani PDF",

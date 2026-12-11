@@ -117,7 +117,7 @@ if [[ -z ${NOMARCHY_PATH:-} ]]; then
 fi
 
 if [[ -z ${NOMARCHY_PATH:-} || ! -f $NOMARCHY_PATH/logo.txt ]]; then
-  echo "Unable to find Nomarchy logo.txt; set NOMARCHY_PATH to an Nomarchy checkout." >&2
+  echo "Unable to find Nomarchy logo.txt; set NOMARCHY_PATH to a Nomarchy checkout." >&2
   exit 1
 fi
 

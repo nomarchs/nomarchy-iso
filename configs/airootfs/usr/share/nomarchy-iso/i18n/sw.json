@@ -62,7 +62,7 @@
   "abort.default": "Usakinishaji umesitishwa",
   "abort.retry": "Unaweza kujaribu tena baadaye kwa kuendesha: %1",
   "progress.tipLine": "Kidokezo: %1",
-  "progress.tip.menu": "Super + Space hufungua menyu ya Nomarchy: programu, mipangilio na zaidi",
+  "progress.tip.menu": "Super + Space hufungua menyu ya Nomarchy: programu, mipangilio n.k.",
   "progress.tip.keybindings": "Super + K huonyesha njia zote za mkato",
   "progress.tip.superKey": "Super ni kitufe cha Windows au Command kwenye kibodi yako",
   "progress.tip.signPdfs": "Tumia Xournal++ kutia sahihi PDF",

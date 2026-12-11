@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Acceptance test harness: boots an Nomarchy ISO in a headless QEMU VM and
+# Acceptance test harness: boots a Nomarchy ISO in a headless QEMU VM and
 # drives the real interactive install flow the way a user would — reading
 # each screen through QMP screendumps + OCR, and answering with virtual
 # keystrokes. Nothing in the product is bypassed or stubbed: the configurator

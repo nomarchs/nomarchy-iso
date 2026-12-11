@@ -6,7 +6,7 @@ produces the part of that output Nomarchy actually consumes — KEYMAP for the
 console plus the XKB* settings in vconsole.conf that nomarchy's
 detect-keyboard-layout.sh copies into Hyprland's kb_layout — without booting
 anything. The Xorg 00-keyboard.conf that localectl also writes is not
-generated: nothing on an Nomarchy system reads it.
+generated: nothing on a Nomarchy system reads it.
 """
 
 from __future__ import annotations

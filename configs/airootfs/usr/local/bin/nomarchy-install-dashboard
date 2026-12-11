@@ -823,7 +823,7 @@ failure_menu() {
 sanitize_child_output() {
   # Archinstall is only a library subsystem in Nomarchy's installer. Its own
   # post-install success/reboot banner can be buffered until process exit and
-  # appear after an Nomarchy failure, which makes the unified log contradictory.
+  # appear after a Nomarchy failure, which makes the unified log contradictory.
   # Keep that third-party banner out of Nomarchy's support log; the raw
   # archinstall log stays in /var/log/archinstall.
   sed -u \

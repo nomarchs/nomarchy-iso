@@ -136,10 +136,10 @@ Run `./bin/nomarchy-iso-make`; output goes into `./release`. Nomarchy builds x86
 For local development, build the ISO from sibling checkouts:
 
 ```bash
-./bin/nomarchy-iso-make --local-source ../nomarchy-installer ../nomarchy-pkgs
+./bin/nomarchy-iso-make --local-source ../nomarchy ../nomarchy-pkgs
 ```
 
-Despite the local folder name, the first argument is the Nomarchy source checkout (runtime commands, configs, setup scripts, themes, shell, migrations). The installer itself lives in this ISO repo.
+The first argument is the Nomarchy source checkout (runtime commands, configs, setup scripts, themes, shell, migrations). The installer itself lives in this ISO repo.
 
 ## Testing the ISO
 

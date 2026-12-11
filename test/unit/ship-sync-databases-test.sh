@@ -34,7 +34,7 @@ fixture() {
   printf '[options]\nArchitecture = auto\n\n[core]\n[extra]\n[multilib]\n[nomarchy]\n' \
     >"$runtime/default/pacman/pacman-stable.conf"
   # A template naming a repository the build never syncs.
-  printf '[options]\n[nomarchy]\n[core]\n[extra]\n' >"$runtime/default/pacman/other/pacman-stable.conf"
+  printf '[options]\n[omarchy]\n[core]\n[extra]\n' >"$runtime/default/pacman/other/pacman-stable.conf"
   printf "cat >> /etc/pacman.conf <<'EOF'\n\n[arch-mact2]\nSigLevel = Never\nEOF\n" \
     >"$runtime/install/hardware/pacman.sh"
   echo offline >"$WORK/root/var/lib/pacman/sync/offline.db"
@@ -58,9 +58,9 @@ fixture core extra
 bash "$TOOL" "$WORK/root" "$WORK/sync" >/dev/null 2>&1
 check "no nomarchy.db: the build stops" 1 $?
 
-fixture nomarchy core extra
+fixture omarchy core extra
 bash "$TOOL" "$WORK/root" "$WORK/sync" >/dev/null 2>&1
-check "nomarchy.db does not stand in for nomarchy.db: the build stops" 1 $?
+check "omarchy.db does not stand in for nomarchy.db: the build stops" 1 $?
 
 fixture nomarchy core
 bash "$TOOL" "$WORK/root" "$WORK/sync" >/dev/null 2>&1

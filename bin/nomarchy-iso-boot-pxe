@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Boot an Nomarchy ISO over PXE in a visible QEMU VM: real display, real
+# Boot a Nomarchy ISO over PXE in a visible QEMU VM: real display, real
 # keyboard, no install medium attached. The LAN is faked the same way
 # test/integration.d/pxe-test.sh does it — QEMU's built-in TFTP server hands
 # iPXE lpxelinux.0 and the boot files out of the ISO's own trees, and

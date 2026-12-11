@@ -1,4 +1,4 @@
-"""Fresh installs use the Nomarchy kernel, except for T2 Macs."""
+"""Fresh installs use Arch's linux kernel, except for T2 Macs."""
 
 import json
 import os
@@ -239,7 +239,7 @@ class KernelSelectionTest(unittest.TestCase):
                 "etc/default/limine": "CUSTOM_UKI_NAME=nomarchy\n",
                 "boot/EFI/limine/limine_x64.efi": "bootloader",
                 "boot/EFI/BOOT/BOOTX64.EFI": "bootloader",
-                "boot/EFI/Linux/nomarchy_linux-nomarchy.efi": "UKI",
+                "boot/EFI/Linux/nomarchy_linux-omarchy.efi": "UKI",
             }
             for name, content in files.items():
                 path = target / name

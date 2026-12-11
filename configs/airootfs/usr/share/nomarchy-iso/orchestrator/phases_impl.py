@@ -2520,7 +2520,7 @@ def _prebuilt_uki_keymap_stale(target: Path) -> str:
     the pre-built UKI is frozen to whatever the image had. configure_keyboard
     writes the user's choice to the target afterwards, which never reaches a
     UKI that is only copied. The LUKS passphrase prompt runs from that
-    initramfs: leaving it stale is upstream nomarchy#8196, where a passphrase
+    initramfs: leaving it stale is upstream omarchy#8196, where a passphrase
     enrolled under AZERTY cannot be typed at a QWERTY prompt and the owner is
     locked out of a fresh install with no recovery but reinstalling.
 

@@ -48,7 +48,7 @@
   "disk.header": "Select install disk",
   "tool.title": "Partition tool for %1",
   "tool.hint": "Create unallocated free space for Nomarchy, then write changes and quit.",
-  "tool.warning": "Do not create an Nomarchy partition here — leave the target area as Free space.",
+  "tool.warning": "Do not create a Nomarchy partition here — leave the target area as Free space.",
   "tool.tip": "Tip: free-space install needs at least 32GB unallocated, plus 2GB more if no ESP already exists.",
   "tool.open": "Open cfdisk",
   "tool.prompt": "Open partition tool for %1?",
