@@ -28,7 +28,7 @@ check() {
 
 fixture() {
   rm -rf "$WORK/root" "$WORK/sync"
-  local runtime="$WORK/root/usr/share/omarchy"
+  local runtime="$WORK/root/usr/share/nomarchy"
   mkdir -p "$runtime/default/pacman/other" "$runtime/install/hardware" \
     "$WORK/root/var/lib/pacman/sync" "$WORK/sync"
   printf '[options]\nArchitecture = auto\n\n[core]\n[extra]\n[multilib]\n[nomarchy]\n' \
@@ -67,7 +67,7 @@ bash "$TOOL" "$WORK/root" "$WORK/sync" >/dev/null 2>&1
 check "no extra.db: the build stops" 1 $?
 
 fixture nomarchy core extra
-rm -rf "$WORK/root/usr/share/omarchy/default/pacman"
+rm -rf "$WORK/root/usr/share/nomarchy/default/pacman"
 bash "$TOOL" "$WORK/root" "$WORK/sync" >/dev/null 2>&1
 check "no pacman.conf templates: the build stops" 1 $?
 

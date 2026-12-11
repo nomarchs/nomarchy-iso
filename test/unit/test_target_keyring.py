@@ -13,7 +13,7 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "configs/airootfs/usr/share/omarchy-iso"))
+sys.path.insert(0, str(ROOT / "configs/airootfs/usr/share/nomarchy-iso"))
 sys.modules.setdefault(
     "orchestrator.archinstall_adapter",
     types.ModuleType("orchestrator.archinstall_adapter"),
@@ -39,12 +39,12 @@ class TargetKeyringTest(unittest.TestCase):
 
 
 class KeyringBeforeSystemFinalizerTest(unittest.TestCase):
-    # The keyring unit keeps running while omarchy-apply-system runs;
+    # The keyring unit keeps running while nomarchy-apply-system runs;
     # create_factory_snapshot joins it.
     def test_the_keyring_unit_keeps_running_alongside(self):
         ctx = mock.Mock()
         ctx.defer_provisioning = False
-        ctx.username = "omarchy"
+        ctx.username = "nomarchy"
         ctx.target = Path("/mnt")
         proc = mock.Mock(returncode=0)
         proc.communicate.return_value = ("", None)
