@@ -1,0 +1,109 @@
+#!/bin/bash
+
+# Builds a release ISO, names it and writes its checksum, then prints how to
+# publish it. Nothing is signed or uploaded from here: the signing key lives
+# only on nomarchs1, where nomarchy-publish-iso verifies the checksum, signs
+# the ISO and puts it on both mirrors.
+#
+# NOMARCHY_ISO_SSH sets the login the printed commands use
+# (default: <user>@nomarchs1.nomarchy.dev, to be filled in by hand).
+
+# A failed step must stop the release: without this, a make that dies (say,
+# docker permission denied) falls through to naming whatever stale ISO
+# release/ already holds as the new release.
+set -e
+
+MAKE_ARGS=()
+ISO_REF=quattro
+RELEASE_SUFFIX=""
+
+while [[ $# -gt 0 ]]; do
+  case $1 in
+  --no-make)
+    MAKE_ARGS+=("$1")
+    shift
+    ;;
+  --rc)
+    MAKE_ARGS+=("$1")
+    ISO_REF=rc
+    RELEASE_SUFFIX="-rc"
+    shift
+    ;;
+  -*)
+    echo "Unknown option: $1"
+    echo "Usage: nomarchy-iso-release [--no-make] [--rc] [version]"
+    exit 1
+    ;;
+  *)
+    if [[ -n "${BUILD_VERSION-}" ]]; then
+      echo "Usage: nomarchy-iso-release [--no-make] [--rc] [version]"
+      exit 1
+    fi
+    BUILD_VERSION="$1"
+    shift
+    ;;
+  esac
+done
+
+if [[ -z "${BUILD_VERSION-}" ]]; then
+  echo "Usage: nomarchy-iso-release [--no-make] [--rc] [version]"
+  exit 1
+fi
+
+# A version that already numbers its candidate (4.0.2rc2) is the complete
+# artifact name; the bare -rc suffix exists only for an unnumbered candidate.
+# Without this, every candidate of a train is published as the same
+# nomarchy-X.Y.Z-rc.iso and testers cannot tell which rc they are holding.
+if [[ $BUILD_VERSION == *rc* ]]; then
+  RELEASE_SUFFIX=""
+fi
+
+BUILD_ROOT=$(realpath "${BASH_SOURCE[0]%/*}/..")
+BUILD_RELEASE_PATH="$BUILD_ROOT/release"
+
+# Make ISOs
+if [[ ! " ${MAKE_ARGS[*]} " =~ " --no-make " ]]; then
+  echo -e "\e[32mMaking $ISO_REF ISO\e[0m"
+  nomarchy-iso-make --no-cache --no-boot-offer "${MAKE_ARGS[@]}"
+else
+  echo -e "\e[31mSkipping remaking ISOs\e[0m"
+fi
+
+latest_iso=$(\ls -t "$BUILD_RELEASE_PATH"/*"x86_64-$ISO_REF".iso | head -n1)
+release_iso="$BUILD_RELEASE_PATH/nomarchy-$BUILD_VERSION$RELEASE_SUFFIX.iso"
+cp "$latest_iso" "$release_iso"
+
+# The checksum sidecar names the ISO alone, never the build path: it is
+# downloaded next to the ISO and has to verify with `sha256sum -c` from
+# whatever directory the person who downloaded it happens to be in. A release
+# that cannot write it stops here, because the sidecar left over from the last
+# release reads as a checksum for this one.
+iso_sha=$(sha256sum "$release_iso")
+iso_sha=${iso_sha%% *}
+if [[ -z $iso_sha ]] || ! printf '%s  %s\n' "$iso_sha" "${release_iso##*/}" >"$release_iso.sha256"; then
+  echo -e "\e[31mCould not write the checksum for $release_iso\e[0m" >&2
+  exit 1
+fi
+echo -e "\e[32mSHA256 for $ISO_REF ISO: $iso_sha\e[0m"
+
+iso_name=${release_iso##*/}
+ssh_target=${NOMARCHY_ISO_SSH:-<user>@nomarchs1.nomarchy.dev}
+inbox=/tmp/nomarchy-iso-inbox
+
+# The whole point of a release is handing someone this pair; the commands
+# below are what puts it where they can fetch it.
+echo -e "\e[32mBuilt $ISO_REF ISO $BUILD_VERSION (not published yet)\e[0m"
+echo "  Local:  $release_iso"
+echo "  SHA256: $iso_sha"
+echo
+echo "Publish it from nomarchs1 (the signing key lives only there):"
+echo
+echo "  ssh -p 2022 $ssh_target mkdir -p $inbox"
+echo "  scp -P 2022 $(printf '%q' "$release_iso") $(printf '%q' "$release_iso.sha256") $ssh_target:$inbox/"
+echo "  # on nomarchs1, signing key unlocked:"
+echo "  sudo nomarchy-publish-iso $inbox/$(printf '%q' "$iso_name")"
+echo "  rm -rf $inbox"
+echo
+echo "Once published, with .sig and .sha256 beside it:"
+echo "  https://iso.nomarchy.dev/$iso_name"
+echo "  https://iso2.nomarchy.dev/$iso_name"

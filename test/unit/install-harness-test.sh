@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # Two things the integration harness (test/integration.d/base-test.sh) decides
-# from what it is given: which Omarchy packages an ISO installs, and when the
+# from what it is given: which Nomarchy packages an ISO installs, and when the
 # installed system has started.
 
 set -euo pipefail
@@ -22,10 +22,10 @@ declare -F detect_packages installed_system_started >/dev/null || fail "the harn
 packages_of() { ISO=$1; detect_packages; echo "$RUNTIME_PACKAGE $SETTINGS_PACKAGE"; }
 # [nomarchy] publishes no -dev builds, so every ISO installs the release
 # packages whatever its ref.
-equal "an edge ISO installs the release packages" "$(packages_of release/omarchy-2026.10.09-x86_64-edge.iso)" "omarchy omarchy-settings"
-equal "a dev ISO installs the release packages" "$(packages_of release/omarchy-2026.10.09-x86_64-dev.iso)" "omarchy omarchy-settings"
-equal "a released ISO installs the release packages" "$(packages_of release/omarchy-4.0.4.iso)" "omarchy omarchy-settings"
-equal "a stable build installs the release packages" "$(packages_of /x/edge/omarchy-2026.10.09-x86_64-stable.iso)" "omarchy omarchy-settings"
+equal "an edge ISO installs the release packages" "$(packages_of release/nomarchy-2026.10.09-x86_64-edge.iso)" "nomarchy nomarchy-settings"
+equal "a dev ISO installs the release packages" "$(packages_of release/nomarchy-2026.10.09-x86_64-dev.iso)" "nomarchy nomarchy-settings"
+equal "a released ISO installs the release packages" "$(packages_of release/nomarchy-4.0.4.iso)" "nomarchy nomarchy-settings"
+equal "a stable build installs the release packages" "$(packages_of /x/edge/nomarchy-2026.10.09-x86_64-stable.iso)" "nomarchy nomarchy-settings"
 
 printf '%s\r\n' 'BdsDxe: loading Boot0002 "UEFI QEMU DVD-ROM QM00011 " from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x5,0xFFFF,0x0)' \
   'BdsDxe: starting Boot0002 "UEFI QEMU DVD-ROM QM00011 " from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x5,0xFFFF,0x0)' >"$tmp/serial"

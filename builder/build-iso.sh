@@ -2,7 +2,7 @@
 
 set -e
 
-OMARCHY_ISO_REF="${OMARCHY_ISO_REF:-quattro}"
+NOMARCHY_ISO_REF="${NOMARCHY_ISO_REF:-quattro}"
 
 source /builder/node-release.sh
 
@@ -10,11 +10,11 @@ source /builder/node-release.sh
 online_pacman_conf="/configs/pacman-online.conf"
 
 # [nomarchy] publishes no -dev builds, so every ref, local source included,
-# installs the published omarchy and omarchy-settings unless overridden.
-: "${OMARCHY_RUNTIME_PACKAGE:=omarchy}"
-: "${OMARCHY_SETTINGS_PACKAGE:=omarchy-settings}"
-: "${OMARCHY_NVIM_PACKAGE:=omarchy-nvim}"
-export OMARCHY_RUNTIME_PACKAGE OMARCHY_SETTINGS_PACKAGE OMARCHY_NVIM_PACKAGE
+# installs the published nomarchy and nomarchy-settings unless overridden.
+: "${NOMARCHY_RUNTIME_PACKAGE:=nomarchy}"
+: "${NOMARCHY_SETTINGS_PACKAGE:=nomarchy-settings}"
+: "${NOMARCHY_NVIM_PACKAGE:=nomarchy-nvim}"
+export NOMARCHY_RUNTIME_PACKAGE NOMARCHY_SETTINGS_PACKAGE NOMARCHY_NVIM_PACKAGE
 
 # pacman 7 sandboxes its downloads with Landlock and fails every sync on a
 # kernel without it: "restricting filesystem access failed because Landlock is
@@ -54,7 +54,7 @@ pacman --noconfirm -Sy archlinux-keyring
 # the container doesn't have yet.
 pacman --noconfirm -Syu archiso git sudo base-devel jq grub imagemagick neovim nodejs npm tree-sitter-cli btrfs-progs
 
-# The root image writer (builder/omarchy-image-write.c): build-root-image.sh
+# The root image writer (builder/nomarchy-image-write.c): build-root-image.sh
 # packs the image with it below, and the live root ships it to write the image
 # at install time. The container's libzstd is the one the live root gets.
 # Built with Arch's own package flags (FORTIFY_SOURCE=3, stack clash
@@ -66,7 +66,7 @@ pacman --noconfirm -Syu archiso git sudo base-devel jq grub imagemagick neovim n
   source /etc/makepkg.conf
   # shellcheck disable=SC2086 # the flag lists are meant to split
   gcc -std=gnu11 $CFLAGS -Wall -Wextra -pthread $LDFLAGS \
-    -o /usr/local/bin/omarchy-image-write /builder/omarchy-image-write.c -lzstd
+    -o /usr/local/bin/nomarchy-image-write /builder/nomarchy-image-write.c -lzstd
 )
 
 # Pre-import the repository's signing key, so pacman trusts it during the
@@ -84,7 +84,7 @@ fi
 
 # Build locations
 build_cache_dir=/var/cache
-offline_mirror_dir="$build_cache_dir/airootfs/var/cache/omarchy/mirror/offline"
+offline_mirror_dir="$build_cache_dir/airootfs/var/cache/nomarchy/mirror/offline"
 mkdir -p "$build_cache_dir" "$offline_mirror_dir"
 
 # Seed from the official Arch releng profile.
@@ -98,9 +98,9 @@ rm -rf "$build_cache_dir/airootfs/etc/xdg/reflector"
 
 # Bring in our archiso profile additions.
 cp -r /configs/* "$build_cache_dir/"
-install -Dm755 /usr/local/bin/omarchy-image-write "$build_cache_dir/airootfs/usr/local/bin/omarchy-image-write"
-mkdir -p "$build_cache_dir/airootfs/usr/share/omarchy-iso"
-echo "$OMARCHY_ISO_REF" > "$build_cache_dir/airootfs/root/omarchy_iso_ref"
+install -Dm755 /usr/local/bin/nomarchy-image-write "$build_cache_dir/airootfs/usr/local/bin/nomarchy-image-write"
+mkdir -p "$build_cache_dir/airootfs/usr/share/nomarchy-iso"
+echo "$NOMARCHY_ISO_REF" > "$build_cache_dir/airootfs/root/nomarchy_iso_ref"
 
 # The live kernel's archiso initramfs.
 cp /builder/linux.preset "$build_cache_dir/airootfs/etc/mkinitcpio.d/linux.preset"
@@ -116,54 +116,54 @@ for grub_config in "$build_cache_dir/grub/grub.cfg" "$build_cache_dir/grub/loopb
     "$grub_config"
 done
 
-cat > "$build_cache_dir/airootfs/usr/share/omarchy-iso/package-targets" <<EOF
-OMARCHY_RUNTIME_PACKAGE=$OMARCHY_RUNTIME_PACKAGE
-OMARCHY_SETTINGS_PACKAGE=$OMARCHY_SETTINGS_PACKAGE
-OMARCHY_NVIM_PACKAGE=$OMARCHY_NVIM_PACKAGE
+cat > "$build_cache_dir/airootfs/usr/share/nomarchy-iso/package-targets" <<EOF
+NOMARCHY_RUNTIME_PACKAGE=$NOMARCHY_RUNTIME_PACKAGE
+NOMARCHY_SETTINGS_PACKAGE=$NOMARCHY_SETTINGS_PACKAGE
+NOMARCHY_NVIM_PACKAGE=$NOMARCHY_NVIM_PACKAGE
 EOF
 
-if [[ ${OMARCHY_INSTALL_DEBUG:-} == "1" ]]; then
-  touch "$build_cache_dir/airootfs/usr/share/omarchy-iso/install-debug"
+if [[ ${NOMARCHY_INSTALL_DEBUG:-} == "1" ]]; then
+  touch "$build_cache_dir/airootfs/usr/share/nomarchy-iso/install-debug"
   {
     echo "debug=1"
     echo "built_at=$(date -Is)"
-    echo "ref=$OMARCHY_ISO_REF"
-    echo "runtime_package=$OMARCHY_RUNTIME_PACKAGE"
-    echo "settings_package=$OMARCHY_SETTINGS_PACKAGE"
-    echo "nvim_package=$OMARCHY_NVIM_PACKAGE"
-    if [[ -d /omarchy-source ]]; then
-      echo "omarchy_source=/omarchy-source"
-      git -c safe.directory=/omarchy-source -C /omarchy-source rev-parse HEAD 2>/dev/null | sed 's/^/omarchy_commit=/' || true
-      git -c safe.directory=/omarchy-source -C /omarchy-source status --short 2>/dev/null | sed 's/^/omarchy_status=/' || true
+    echo "ref=$NOMARCHY_ISO_REF"
+    echo "runtime_package=$NOMARCHY_RUNTIME_PACKAGE"
+    echo "settings_package=$NOMARCHY_SETTINGS_PACKAGE"
+    echo "nvim_package=$NOMARCHY_NVIM_PACKAGE"
+    if [[ -d /nomarchy-source ]]; then
+      echo "nomarchy_source=/nomarchy-source"
+      git -c safe.directory=/nomarchy-source -C /nomarchy-source rev-parse HEAD 2>/dev/null | sed 's/^/nomarchy_commit=/' || true
+      git -c safe.directory=/nomarchy-source -C /nomarchy-source status --short 2>/dev/null | sed 's/^/nomarchy_status=/' || true
     fi
-    if [[ -d /omarchy-pkgs ]]; then
-      echo "omarchy_pkgs_source=/omarchy-pkgs"
-      git -c safe.directory=/omarchy-pkgs -C /omarchy-pkgs rev-parse HEAD 2>/dev/null | sed 's/^/omarchy_pkgs_commit=/' || true
-      git -c safe.directory=/omarchy-pkgs -C /omarchy-pkgs status --short 2>/dev/null | sed 's/^/omarchy_pkgs_status=/' || true
+    if [[ -d /nomarchy-pkgs ]]; then
+      echo "nomarchy_pkgs_source=/nomarchy-pkgs"
+      git -c safe.directory=/nomarchy-pkgs -C /nomarchy-pkgs rev-parse HEAD 2>/dev/null | sed 's/^/nomarchy_pkgs_commit=/' || true
+      git -c safe.directory=/nomarchy-pkgs -C /nomarchy-pkgs status --short 2>/dev/null | sed 's/^/nomarchy_pkgs_status=/' || true
     fi
-  } > "$build_cache_dir/airootfs/usr/share/omarchy-iso/build-info"
+  } > "$build_cache_dir/airootfs/usr/share/nomarchy-iso/build-info"
 fi
 
-# When --local-source is in effect, build omarchy* from the mounted source
+# When --local-source is in effect, build nomarchy* from the mounted source
 # trees and drop them in the offline mirror. Otherwise pacman -Syw below
-# downloads the published versions from the omarchy network mirror.
-if [[ -d /omarchy-source && -d /omarchy-pkgs ]]; then
-  bash /builder/build-omarchy-packages.sh "$offline_mirror_dir"
-  LOCAL_OMARCHY_BUILD=1
+# downloads the published versions from the nomarchy network mirror.
+if [[ -d /nomarchy-source && -d /nomarchy-pkgs ]]; then
+  bash /builder/build-nomarchy-packages.sh "$offline_mirror_dir"
+  LOCAL_NOMARCHY_BUILD=1
   # A rebuild of the same revision produces the same filename with different
   # bytes. pacman consults /var/cache/pacman/pkg before the mirror, and a stale
   # copy from an earlier build fails the checksum against the mirror's fresh db.
   for local_package_name in \
-    "$OMARCHY_RUNTIME_PACKAGE" "$OMARCHY_SETTINGS_PACKAGE" "$OMARCHY_NVIM_PACKAGE"; do
+    "$NOMARCHY_RUNTIME_PACKAGE" "$NOMARCHY_SETTINGS_PACKAGE" "$NOMARCHY_NVIM_PACKAGE"; do
     rm -f /var/cache/pacman/pkg/"$local_package_name"-*.pkg.tar.zst{,.sig}
   done
 fi
 
 # Packages installed into the live ISO environment itself (NOT the target system).
-# The selected omarchy-settings package is needed here so its post_install hook
-# drops Omarchy's plymouthd.conf into /etc/plymouth before mkarchiso builds the
+# The selected nomarchy-settings package is needed here so its post_install hook
+# drops Nomarchy's plymouthd.conf into /etc/plymouth before mkarchiso builds the
 # live initramfs.
-live_packages=(linux git gum jq openssl plymouth ttfx terminus-font tzupdate nomarchy-keyring "$OMARCHY_SETTINGS_PACKAGE" lvm2 cryptsetup parted)
+live_packages=(linux git gum jq openssl plymouth ttfx terminus-font tzupdate nomarchy-keyring "$NOMARCHY_SETTINGS_PACKAGE" lvm2 cryptsetup parted)
 live_packages_file="$build_cache_dir/packages.x86_64"
 printf '%s\n' "${live_packages[@]}" >> "$live_packages_file"
 
@@ -173,55 +173,55 @@ printf '%s\n' "${live_packages[@]}" >> "$live_packages_file"
 sed -i -E '/^broadcom-wl$/d' "$live_packages_file"
 
 # Build the offline mirror: everything pacstrap might want during the target
-# install. With --local-source, the omarchy* packages we just built are
+# install. With --local-source, the nomarchy* packages we just built are
 # already in the mirror and we filter them out below. Without it, pacman -Syw
-# pulls the published omarchy* from the network mirror like any other package.
-if [[ -d /omarchy-source ]]; then
-  base_pkg_lists=(/omarchy-source/install/omarchy-base.packages /omarchy-source/install/omarchy-other.packages)
-  setup_form=/omarchy-source/install/provisioning/setup-form.sh
-  progress_icon=/omarchy-source/install/provisioning/progress-icon.sh
-  mise_work=/omarchy-source/install/user/mise-work.sh
+# pulls the published nomarchy* from the network mirror like any other package.
+if [[ -d /nomarchy-source ]]; then
+  base_pkg_lists=(/nomarchy-source/install/nomarchy-base.packages /nomarchy-source/install/nomarchy-other.packages)
+  setup_form=/nomarchy-source/install/provisioning/setup-form.sh
+  progress_icon=/nomarchy-source/install/provisioning/progress-icon.sh
+  mise_work=/nomarchy-source/install/user/mise-work.sh
 else
-  # Pull the same package lists out of the freshly-downloaded Omarchy runtime
+  # Pull the same package lists out of the freshly-downloaded Nomarchy runtime
   # package so we don't need a local checkout in the non-local-source path.
-  bootstrap_cache_dir=/tmp/omarchy-pkg-bootstrap
-  rm -rf "$bootstrap_cache_dir" /tmp/offlinedb-bootstrap /tmp/omarchy-pkglists
+  bootstrap_cache_dir=/tmp/nomarchy-pkg-bootstrap
+  rm -rf "$bootstrap_cache_dir" /tmp/offlinedb-bootstrap /tmp/nomarchy-pkglists
   mkdir -p "$bootstrap_cache_dir" /tmp/offlinedb-bootstrap
-  pacman --config "$online_pacman_conf" --noconfirm -Syw "$OMARCHY_RUNTIME_PACKAGE" --cachedir "$bootstrap_cache_dir" --dbpath /tmp/offlinedb-bootstrap >/dev/null
-  omarchy_pkg=$(find "$bootstrap_cache_dir" -maxdepth 1 -type f -name "$OMARCHY_RUNTIME_PACKAGE-*.pkg.tar.zst" | sort | head -1)
-  if [[ -z $omarchy_pkg ]]; then
-    echo "ERROR: downloaded package for $OMARCHY_RUNTIME_PACKAGE not found in $bootstrap_cache_dir" >&2
+  pacman --config "$online_pacman_conf" --noconfirm -Syw "$NOMARCHY_RUNTIME_PACKAGE" --cachedir "$bootstrap_cache_dir" --dbpath /tmp/offlinedb-bootstrap >/dev/null
+  nomarchy_pkg=$(find "$bootstrap_cache_dir" -maxdepth 1 -type f -name "$NOMARCHY_RUNTIME_PACKAGE-*.pkg.tar.zst" | sort | head -1)
+  if [[ -z $nomarchy_pkg ]]; then
+    echo "ERROR: downloaded package for $NOMARCHY_RUNTIME_PACKAGE not found in $bootstrap_cache_dir" >&2
     exit 1
   fi
-  mkdir -p /tmp/omarchy-pkglists
-  bsdtar -xf "$omarchy_pkg" -C /tmp/omarchy-pkglists usr/share/omarchy/install/omarchy-base.packages usr/share/omarchy/install/omarchy-other.packages
-  base_pkg_lists=(/tmp/omarchy-pkglists/usr/share/omarchy/install/omarchy-base.packages /tmp/omarchy-pkglists/usr/share/omarchy/install/omarchy-other.packages)
+  mkdir -p /tmp/nomarchy-pkglists
+  bsdtar -xf "$nomarchy_pkg" -C /tmp/nomarchy-pkglists usr/share/nomarchy/install/nomarchy-base.packages usr/share/nomarchy/install/nomarchy-other.packages
+  base_pkg_lists=(/tmp/nomarchy-pkglists/usr/share/nomarchy/install/nomarchy-base.packages /tmp/nomarchy-pkglists/usr/share/nomarchy/install/nomarchy-other.packages)
   # Extracted on its own, tolerating a miss: bsdtar exits non-zero for a member
   # it can't find, so asking for this alongside the package lists would abort the
   # build here (set -e) with a bare "Not found in archive" instead of the
   # actionable error below.
-  bsdtar -xf "$omarchy_pkg" -C /tmp/omarchy-pkglists usr/share/omarchy/install/provisioning/setup-form.sh 2>/dev/null || true
-  setup_form=/tmp/omarchy-pkglists/usr/share/omarchy/install/provisioning/setup-form.sh
-  bsdtar -xf "$omarchy_pkg" -C /tmp/omarchy-pkglists usr/share/omarchy/install/provisioning/progress-icon.sh 2>/dev/null || true
-  progress_icon=/tmp/omarchy-pkglists/usr/share/omarchy/install/provisioning/progress-icon.sh
-  bsdtar -xf "$omarchy_pkg" -C /tmp/omarchy-pkglists usr/share/omarchy/install/user/mise-work.sh 2>/dev/null || true
-  mise_work=/tmp/omarchy-pkglists/usr/share/omarchy/install/user/mise-work.sh
+  bsdtar -xf "$nomarchy_pkg" -C /tmp/nomarchy-pkglists usr/share/nomarchy/install/provisioning/setup-form.sh 2>/dev/null || true
+  setup_form=/tmp/nomarchy-pkglists/usr/share/nomarchy/install/provisioning/setup-form.sh
+  bsdtar -xf "$nomarchy_pkg" -C /tmp/nomarchy-pkglists usr/share/nomarchy/install/provisioning/progress-icon.sh 2>/dev/null || true
+  progress_icon=/tmp/nomarchy-pkglists/usr/share/nomarchy/install/provisioning/progress-icon.sh
+  bsdtar -xf "$nomarchy_pkg" -C /tmp/nomarchy-pkglists usr/share/nomarchy/install/user/mise-work.sh 2>/dev/null || true
+  mise_work=/tmp/nomarchy-pkglists/usr/share/nomarchy/install/user/mise-work.sh
 fi
 
-mkdir -p "$build_cache_dir/airootfs/usr/share/omarchy-iso"
-cp "${base_pkg_lists[0]}" "$build_cache_dir/airootfs/usr/share/omarchy-iso/omarchy-base.packages"
-cp "${base_pkg_lists[1]}" "$build_cache_dir/airootfs/usr/share/omarchy-iso/omarchy-other.packages"
+mkdir -p "$build_cache_dir/airootfs/usr/share/nomarchy-iso"
+cp "${base_pkg_lists[0]}" "$build_cache_dir/airootfs/usr/share/nomarchy-iso/nomarchy-base.packages"
+cp "${base_pkg_lists[1]}" "$build_cache_dir/airootfs/usr/share/nomarchy-iso/nomarchy-other.packages"
 
 # The configurator's setup form comes from the runtime this ISO bundles, so the
 # installer and the first-boot setup that finishes a deferred install can never
 # disagree. A runtime predating the split ships no such file, which would leave
 # the configurator with no prompts at all.
 if [[ ! -f $setup_form ]]; then
-  if [[ -d /omarchy-source ]]; then
+  if [[ -d /nomarchy-source ]]; then
     echo "ERROR: the --local-source checkout ships no install/provisioning/setup-form.sh" >&2
     remedy="Update the checkout to a revision carrying the shared setup form."
   else
-    echo "ERROR: $OMARCHY_RUNTIME_PACKAGE does not ship install/provisioning/setup-form.sh" >&2
+    echo "ERROR: $NOMARCHY_RUNTIME_PACKAGE does not ship install/provisioning/setup-form.sh" >&2
     remedy="Publish a runtime carrying the shared setup form, or build with --local-source against a checkout that has it."
   fi
   echo "       The configurator sources its prompts from that file, so this ISO" >&2
@@ -229,18 +229,18 @@ if [[ ! -f $setup_form ]]; then
   echo "       $remedy" >&2
   exit 1
 fi
-cp "$setup_form" "$build_cache_dir/airootfs/usr/share/omarchy-iso/setup-form.sh"
+cp "$setup_form" "$build_cache_dir/airootfs/usr/share/nomarchy-iso/setup-form.sh"
 
 # The install progress screen comes from the same runtime, so the install and
 # the first-boot setup that finishes a deferred install draw the same screen. A
 # runtime predating the split ships no such file, which would leave the install
 # dashboard with nothing to draw.
 if [[ ! -f $progress_icon ]]; then
-  if [[ -d /omarchy-source ]]; then
+  if [[ -d /nomarchy-source ]]; then
     echo "ERROR: the --local-source checkout ships no install/provisioning/progress-icon.sh" >&2
     remedy="Update the checkout to a revision carrying the shared progress screen."
   else
-    echo "ERROR: $OMARCHY_RUNTIME_PACKAGE does not ship install/provisioning/progress-icon.sh" >&2
+    echo "ERROR: $NOMARCHY_RUNTIME_PACKAGE does not ship install/provisioning/progress-icon.sh" >&2
     remedy="Publish a runtime carrying the shared progress screen, or build with --local-source against a checkout that has it."
   fi
   echo "       The install dashboard draws its progress with that file, so this ISO" >&2
@@ -248,9 +248,9 @@ if [[ ! -f $progress_icon ]]; then
   echo "       $remedy" >&2
   exit 1
 fi
-cp "$progress_icon" "$build_cache_dir/airootfs/usr/share/omarchy-iso/progress-icon.sh"
+cp "$progress_icon" "$build_cache_dir/airootfs/usr/share/nomarchy-iso/progress-icon.sh"
 
-# Omarchy installs Node lazily through mise since omacom/omarchy#15876. A
+# Nomarchy installs Node lazily through mise since omacom/omarchy#15876. A
 # runtime from before it unpacks a bundled Node tarball during setup and stops
 # the install without one, so it still gets the build for its architecture.
 # Remove this once every channel's runtime installs Node lazily.
@@ -283,17 +283,17 @@ mapfile -t all_packages < <(
     # The root image is pacstrapped from the pruned mirror, so its packages
     # must be in the keep-set even when nothing in the lists depends on them.
     grep -hv '^#\|^$' /builder/image.packages
-    # Always include the selected Omarchy packages so the target install can
+    # Always include the selected Nomarchy packages so the target install can
     # find the runtime and companion packages in the offline mirror.
-    printf '%s\n' "$OMARCHY_RUNTIME_PACKAGE" "$OMARCHY_SETTINGS_PACKAGE" "$OMARCHY_NVIM_PACKAGE"
+    printf '%s\n' "$NOMARCHY_RUNTIME_PACKAGE" "$NOMARCHY_SETTINGS_PACKAGE" "$NOMARCHY_NVIM_PACKAGE"
   } | sort -u
 )
 
 # Arch dropped the prebuilt broadcom-wl on 2026-09-02 and rebuilt broadcom-wl-dkms
 # with replaces=(broadcom-wl). A replaces entry only helps upgrades of an already
 # installed package; as an explicit pacman target the old name now fails with
-# "target not found". Published Omarchy runtime packages that predate the rename
-# still list it in omarchy-other.packages, so map it here until every channel
+# "target not found". Published Nomarchy runtime packages that predate the rename
+# still list it in nomarchy-other.packages, so map it here until every channel
 # ships a runtime that names broadcom-wl-dkms itself.
 mapfile -t all_packages < <(
   printf '%s\n' "${all_packages[@]}" |
@@ -312,11 +312,11 @@ mapfile -t target_packages < <(
     grep -hv '^#\|^$' "${base_pkg_lists[@]}"
     grep -hv '^#\|^$' /builder/archinstall.packages
     grep -hv '^#\|^$' /builder/image.packages
-    printf '%s\n' "$OMARCHY_RUNTIME_PACKAGE" "$OMARCHY_SETTINGS_PACKAGE" "$OMARCHY_NVIM_PACKAGE"
+    printf '%s\n' "$NOMARCHY_RUNTIME_PACKAGE" "$NOMARCHY_SETTINGS_PACKAGE" "$NOMARCHY_NVIM_PACKAGE"
   } | sed 's/^broadcom-wl$/broadcom-wl-dkms/' | sort -u
 )
 
-# Omarchy's optional list also names packages for machines that are not x86_64,
+# Nomarchy's optional list also names packages for machines that are not x86_64,
 # which have no x86_64 build. Each exclusion is explicit and printed, and the
 # list is a file of its own so it can be read without parsing this script.
 mapfile -t excluded_packages < <(grep -hv '^#\|^$' /builder/x86-excluded.packages)
@@ -325,14 +325,14 @@ mapfile -t all_packages < <(printf '%s\n' "${all_packages[@]}" | grep -Fxv -f <(
 mapfile -t target_packages < <(printf '%s\n' "${target_packages[@]}" | grep -Fxv -f <(printf '%s\n' "${excluded_packages[@]}"))
 
 # Leaving the local builds out of the download also leaves out what they
-# depend on, so a dependency no package list names (omarchy-dev's
-# omarchy-themes-intros) would be missing from the mirror. Name each one,
-# except what the local builds provide themselves (omarchy-settings-dev's
-# omarchy-security-functions): asked for by name, pacman would fetch the
+# depend on, so a dependency no package list names (nomarchy-dev's
+# nomarchy-themes-intros) would be missing from the mirror. Name each one,
+# except what the local builds provide themselves (nomarchy-settings-dev's
+# nomarchy-security-functions): asked for by name, pacman would fetch the
 # published provider on top of the local build.
-if [[ -n ${LOCAL_OMARCHY_BUILD:-} ]]; then
+if [[ -n ${LOCAL_NOMARCHY_BUILD:-} ]]; then
   local_pkginfo=$(
-    for pkg in "$OMARCHY_RUNTIME_PACKAGE" "$OMARCHY_SETTINGS_PACKAGE" "$OMARCHY_NVIM_PACKAGE"; do
+    for pkg in "$NOMARCHY_RUNTIME_PACKAGE" "$NOMARCHY_SETTINGS_PACKAGE" "$NOMARCHY_NVIM_PACKAGE"; do
       for archive in "$offline_mirror_dir/$pkg"-[0-9]*.pkg.tar.*; do
         [[ $archive == *.sig ]] || bsdtar -xOf "$archive" .PKGINFO
       done
@@ -348,25 +348,25 @@ if [[ -n ${LOCAL_OMARCHY_BUILD:-} ]]; then
   mapfile -t target_packages < <(printf '%s\n' "${target_packages[@]}" "${local_depends[@]}" | sort -u)
 fi
 
-# With --local-source we already built these omarchy* packages directly into
+# With --local-source we already built these nomarchy* packages directly into
 # the mirror; strip them from the pacman -Syw list so it doesn't try to fetch
 # the published versions on top.
-if [[ -n ${LOCAL_OMARCHY_BUILD:-} ]]; then
+if [[ -n ${LOCAL_NOMARCHY_BUILD:-} ]]; then
   mapfile -t all_packages < <(
     printf '%s\n' "${all_packages[@]}" |
       grep -Fxv \
-        -e "$OMARCHY_RUNTIME_PACKAGE" \
-        -e "$OMARCHY_SETTINGS_PACKAGE" \
-        -e "$OMARCHY_NVIM_PACKAGE" || true
+        -e "$NOMARCHY_RUNTIME_PACKAGE" \
+        -e "$NOMARCHY_SETTINGS_PACKAGE" \
+        -e "$NOMARCHY_NVIM_PACKAGE" || true
   )
   # They are in the image, so never shipped; and the online db the closure is
   # resolved against does not know the local builds.
   mapfile -t target_packages < <(
     printf '%s\n' "${target_packages[@]}" |
       grep -Fxv \
-        -e "$OMARCHY_RUNTIME_PACKAGE" \
-        -e "$OMARCHY_SETTINGS_PACKAGE" \
-        -e "$OMARCHY_NVIM_PACKAGE" || true
+        -e "$NOMARCHY_RUNTIME_PACKAGE" \
+        -e "$NOMARCHY_SETTINGS_PACKAGE" \
+        -e "$NOMARCHY_NVIM_PACKAGE" || true
   )
 fi
 
@@ -395,8 +395,8 @@ fi
 # Only names nothing offers are looked up, so an entry goes inert by itself
 # once the old name is back or the runtime stops asking for it.
 declare -A renamed_packages=()
-renamed_list="$build_cache_dir/airootfs/usr/share/omarchy-iso/renamed-packages.txt"
-unresolved_list="$build_cache_dir/airootfs/usr/share/omarchy-iso/unresolved-packages.txt"
+renamed_list="$build_cache_dir/airootfs/usr/share/nomarchy-iso/renamed-packages.txt"
+unresolved_list="$build_cache_dir/airootfs/usr/share/nomarchy-iso/unresolved-packages.txt"
 rm -f "$renamed_list" "$unresolved_list"
 still_unresolved=()
 for p in "${unresolved[@]}"; do
@@ -423,7 +423,7 @@ fi
 if (( ${#unresolved[@]} )); then
   echo "WARNING: dropping package names no configured repository offers: ${unresolved[*]}" >&2
   mapfile -t all_packages < <(printf '%s\n' "${all_packages[@]}" | grep -Fxv -f <(printf '%s\n' "${unresolved[@]}"))
-  printf '%s\n' "${unresolved[@]}" > "$build_cache_dir/airootfs/usr/share/omarchy-iso/unresolved-packages.txt"
+  printf '%s\n' "${unresolved[@]}" > "$build_cache_dir/airootfs/usr/share/nomarchy-iso/unresolved-packages.txt"
 fi
 download_offline_packages() {
   pacman --config "$online_pacman_conf" --noconfirm -Syw \
@@ -439,11 +439,11 @@ if ! download_offline_packages; then
   download_offline_packages
 fi
 
-# mkarchiso expects the mirror at /var/cache/omarchy/mirror/offline inside the
+# mkarchiso expects the mirror at /var/cache/nomarchy/mirror/offline inside the
 # container (the airootfs path), and the root image is pacstrapped through the
 # same path; symlink rather than duplicate.
-mkdir -p /var/cache/omarchy/mirror
-ln -sfn "$offline_mirror_dir" /var/cache/omarchy/mirror/offline
+mkdir -p /var/cache/nomarchy/mirror
+ln -sfn "$offline_mirror_dir" /var/cache/nomarchy/mirror/offline
 
 # Every package archive in the mirror, indexed from nothing by one repo-add per
 # CPU: one alone hashes and lists a thousand packages one after another.
@@ -471,10 +471,10 @@ mapfile -t required_package_files <<< "$resolved_package_files"
 # that the local build left exactly one file for each selected package name.
 # The settings package is a live ISO package; the runtime and nvim packages
 # are only in the image now, but keeping all three in the mirror leaves
-# omarchy-apply-system able to resolve them like any published build.
-if [[ -n ${LOCAL_OMARCHY_BUILD:-} ]]; then
+# nomarchy-apply-system able to resolve them like any published build.
+if [[ -n ${LOCAL_NOMARCHY_BUILD:-} ]]; then
   for local_package_name in \
-    "$OMARCHY_RUNTIME_PACKAGE" "$OMARCHY_SETTINGS_PACKAGE" "$OMARCHY_NVIM_PACKAGE"; do
+    "$NOMARCHY_RUNTIME_PACKAGE" "$NOMARCHY_SETTINGS_PACKAGE" "$NOMARCHY_NVIM_PACKAGE"; do
     local_package_file=""
     for candidate in "$offline_mirror_dir/$local_package_name-"*.pkg.tar.*; do
       [[ -f $candidate && $candidate != *.sig ]] || continue
@@ -510,14 +510,14 @@ rebuild_offline_repo_db
 # shipped mirror carries them; the image leaves those out:
 #   alsa-firmware, sof-firmware  archinstall's audio step adds each by the
 #                                sound driver the live system loaded, and
-#                                omarchy's sof-firmware.sh adds SOF on Intel
+#                                nomarchy's sof-firmware.sh adds SOF on Intel
 #                                audio DSPs
 #   tailscale                    installed only when an autoinstall drive
 #                                staged an auth key
 # Both CPU microcodes stay in the image although a machine needs only one: the
 # pre-built UKI is made with autodetect skipped, so its microcode hook bundles
 # both, and every install early-loads its own on first boot.
-# omarchy-apply-system still installs more from omarchy-other.packages as the
+# nomarchy-apply-system still installs more from nomarchy-other.packages as the
 # hardware dictates.
 per_machine_packages=(alsa-firmware sof-firmware tailscale)
 
@@ -527,8 +527,8 @@ image_package_list() {
       grep -Fxv -f <(printf '%s\n' "${per_machine_packages[@]}") || true
     grep -hv '^#\|^$' /builder/image.packages
     # The shipped copy, which is what the install reads too.
-    grep -hv '^#\|^$' "$build_cache_dir/airootfs/usr/share/omarchy-iso/omarchy-base.packages"
-    printf '%s\n' "$OMARCHY_RUNTIME_PACKAGE" "$OMARCHY_SETTINGS_PACKAGE" "$OMARCHY_NVIM_PACKAGE"
+    grep -hv '^#\|^$' "$build_cache_dir/airootfs/usr/share/nomarchy-iso/nomarchy-base.packages"
+    printf '%s\n' "$NOMARCHY_RUNTIME_PACKAGE" "$NOMARCHY_SETTINGS_PACKAGE" "$NOMARCHY_NVIM_PACKAGE"
   } | sort -u
 }
 mapfile -t image_packages < <(image_package_list)
@@ -538,7 +538,7 @@ mapfile -t image_packages < <(image_package_list)
 # several GiB into a cache first (the same trick the installer's bind mount
 # plays on the target).
 image_pacman_conf="$build_cache_dir/pacman-root-image.conf"
-sed "/^\[options\]/a CacheDir = /var/cache/omarchy/mirror/offline/" \
+sed "/^\[options\]/a CacheDir = /var/cache/nomarchy/mirror/offline/" \
   "$build_cache_dir/pacman-offline.conf" >"$image_pacman_conf"
 
 # The image ships as a plain file in the ISO9660 tree next to airootfs.sfs,
@@ -554,17 +554,17 @@ sed "/^\[options\]/a CacheDir = /var/cache/omarchy/mirror/offline/" \
 iso_subdir="$(sed -n 's/^install_dir="\(.*\)"$/\1/p' "$build_cache_dir/profiledef.sh")/x86_64"
 [[ $iso_subdir == ?*/x86_64 ]] || { echo "ERROR: could not read install_dir from profiledef.sh: '$iso_subdir'" >&2; exit 1; }
 root_image_dir="$build_cache_dir/work/iso/$iso_subdir"
-root_image="$root_image_dir/omarchy-root.img.zst"
+root_image="$root_image_dir/nomarchy-root.img.zst"
 mkdir -p "$root_image_dir"
 # Builds from before the raw image left a send stream (and, briefly, its
 # checksum) in the persistent build cache, where they would ship inside the
 # squashfs.
-rm -f "$build_cache_dir/airootfs/var/cache/omarchy/rootfs/omarchy-root.btrfs"*
+rm -f "$build_cache_dir/airootfs/var/cache/nomarchy/rootfs/nomarchy-root.btrfs"*
 
-image_localdb=/tmp/omarchy-root-image-localdb
+image_localdb=/tmp/nomarchy-root-image-localdb
 echo "[timing] root image start $(date +%s)"
-OMARCHY_IMAGE_LOCALDB_COPY="$image_localdb" OMARCHY_IMAGE_SYNC_DBS=/tmp/offlinedb/sync \
-  OMARCHY_RENAMED_PACKAGES="$renamed_list" OMARCHY_UNRESOLVED_PACKAGES="$unresolved_list" \
+NOMARCHY_IMAGE_LOCALDB_COPY="$image_localdb" NOMARCHY_IMAGE_SYNC_DBS=/tmp/offlinedb/sync \
+  NOMARCHY_RENAMED_PACKAGES="$renamed_list" NOMARCHY_UNRESOLVED_PACKAGES="$unresolved_list" \
   bash /builder/build-root-image.sh "$image_pacman_conf" "$root_image" "${image_packages[@]}"
 echo "[timing] root image end $(date +%s)"
 
@@ -576,14 +576,14 @@ echo "[timing] root image end $(date +%s)"
 
 # Bound the boot-time hash: Type=oneshot units are exempt from systemd's
 # default start timeout, so a stick that stalls reads instead of returning an
-# error would hang omarchy-root-image-verify.service -- and with it the
+# error would hang nomarchy-root-image-verify.service -- and with it the
 # install -- forever. Budget a floor of 2 MiB/s over the image size (a USB 2.0
 # port sustains ~30 MB/s; the margin covers the idle-class hash yielding to
 # the live system's page-ins) plus ten minutes of slack for boot. On timeout
-# systemd sets Result=timeout and omarchy-wait-root-image-verify turns that
+# systemd sets Result=timeout and nomarchy-wait-root-image-verify turns that
 # into a "medium too slow" message instead of the corrupt-medium one.
 root_image_bytes=$(stat -c %s "$root_image")
-verify_dropin_dir="$build_cache_dir/airootfs/etc/systemd/system/omarchy-root-image-verify.service.d"
+verify_dropin_dir="$build_cache_dir/airootfs/etc/systemd/system/nomarchy-root-image-verify.service.d"
 mkdir -p "$verify_dropin_dir"
 cat >"$verify_dropin_dir/50-size-timeout.conf" <<EOF
 # Generated by build-iso.sh: 2 MiB/s floor over the $root_image_bytes-byte root image.
@@ -594,8 +594,8 @@ EOF
 # What the ISO ships out of this mirror. mkarchiso pacstraps the live root from
 # the complete mirror at build time, but at install time only packages the
 # root image does not already hold can ever be downloaded from it: the
-# per-machine packages, and whatever omarchy-apply-system adds from
-# omarchy-other.packages. So the live root's customize_airootfs.sh removes
+# per-machine packages, and whatever nomarchy-apply-system adds from
+# nomarchy-other.packages. So the live root's customize_airootfs.sh removes
 # every package file the image already provides, at the same version, from
 # its copy of the mirror. The repo db stays complete on purpose: the hardware
 # scripts run `pacman -S --needed` over lists that mix packages the image has
@@ -623,7 +623,7 @@ if ! installable_files="$(
   echo "ERROR: could not resolve the packages an install can ask for" >&2
   exit 1
 fi
-shipped_list="$build_cache_dir/airootfs/usr/share/omarchy-iso/offline-mirror.shipped"
+shipped_list="$build_cache_dir/airootfs/usr/share/nomarchy-iso/offline-mirror.shipped"
 awk -F'\t' '
   FILENAME == ARGV[1] { installable[$1] = 1; next }
   FILENAME == ARGV[2] { image[$1 "\t" $2] = 1; next }
@@ -638,7 +638,7 @@ if (( shipped_count == 0 || shipped_count >= mirror_count )); then
 fi
 echo "Shipping $shipped_count of $mirror_count mirror packages; the root image provides the rest."
 
-# The shipped mirror's own checksums, for omarchy-mirror-verify.service: the
+# The shipped mirror's own checksums, for nomarchy-mirror-verify.service: the
 # per-machine packages an install pacstraps from it are read off the medium
 # like the root image, and a corrupt one would otherwise surface as a pacman
 # error after the disk is gone. Its repo db rides along; pacman reads it too.
@@ -651,10 +651,10 @@ mirror_files() {
   done <"$shipped_list"
   echo offline.db.tar.gz
 }
-mirror_sums="$build_cache_dir/airootfs/usr/share/omarchy-iso/offline-mirror.sha256"
+mirror_sums="$build_cache_dir/airootfs/usr/share/nomarchy-iso/offline-mirror.sha256"
 (cd "$offline_mirror_dir" && mirror_files | xargs -d '\n' sha256sum) >"$mirror_sums"
 mirror_bytes=$(cd "$offline_mirror_dir" && mirror_files | xargs -d '\n' stat -L -c %s | awk '{ s += $1 } END { print s }')
-mirror_dropin_dir="$build_cache_dir/airootfs/etc/systemd/system/omarchy-mirror-verify.service.d"
+mirror_dropin_dir="$build_cache_dir/airootfs/etc/systemd/system/nomarchy-mirror-verify.service.d"
 mkdir -p "$mirror_dropin_dir"
 printf '%s\n' "# Generated by build-iso.sh: 2 MiB/s floor over the $mirror_bytes bytes of the shipped mirror." \
   "[Service]" "TimeoutStartSec=$((mirror_bytes / (2 * 1024 * 1024) + 600))" >"$mirror_dropin_dir/50-size-timeout.conf"
@@ -667,7 +667,7 @@ echo "Mirror checksums: $(wc -l <"$mirror_sums") files, $((mirror_bytes >> 20)) 
 # phases.py records expected and actual in the timing JSON, so drift shows up
 # in acceptance runs.
 resolve_expected_packages() {
-  local resolve_root=/tmp/omarchy-expected-packages
+  local resolve_root=/tmp/nomarchy-expected-packages
   local image_count resolved
   # The kernel an install gets: --needed counts nothing for it while the
   # image carries it, and a kernel no install gets would count one more.
@@ -716,7 +716,7 @@ if (( expected_packages < 600 || expected_packages > 2000 )); then
   exit 1
 fi
 printf '%s\n' "$expected_packages" \
-  >"$build_cache_dir/airootfs/usr/share/omarchy-iso/expected-packages"
+  >"$build_cache_dir/airootfs/usr/share/nomarchy-iso/expected-packages"
 echo "Target install resolves to $expected_packages packages."
 
 # Live ISO uses the same offline pacman.conf.
@@ -728,7 +728,7 @@ mkarchiso -v -w "$build_cache_dir/work/" -o /out/ "$build_cache_dir/"
 echo "[timing] mkarchiso end $(date +%s)"
 
 # The live initramfs must stay small enough for GRUB and the kernel to place
-# it. omarchy-iso#128: at 241 MiB (every DRM driver's firmware, via the kms
+# it. nomarchy-iso#128: at 241 MiB (every DRM driver's firmware, via the kms
 # hook) GRUB could not allocate it on a Lenovo Yoga's EFI memory map and booted
 # the kernel without it; measured under OVMF it needs 1 GB of RAM where the
 # 91 MiB one boots in 512 MB. 128 MiB leaves headroom over today's size and
@@ -739,7 +739,7 @@ for live_initramfs in "$build_cache_dir/work/iso/${iso_subdir%/*}/boot/x86_64"/i
   live_initramfs_bytes=$(stat -c %s "$live_initramfs")
   echo "live initramfs $(basename "$live_initramfs"): $live_initramfs_bytes bytes"
   if (( live_initramfs_bytes > live_initramfs_limit )); then
-    echo "ERROR: live initramfs is $live_initramfs_bytes bytes, over the $live_initramfs_limit limit (omarchy-iso#128)" >&2
+    echo "ERROR: live initramfs is $live_initramfs_bytes bytes, over the $live_initramfs_limit limit (nomarchy-iso#128)" >&2
     exit 1
   fi
 done

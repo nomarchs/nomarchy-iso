@@ -1,8 +1,8 @@
-# Omarchy ISO
+# Nomarchy ISO
 
-The Omarchy ISO is the only supported way to install Omarchy. It ships the Omarchy Configurator, writes a pre-built Arch Linux + Omarchy root image (a zstd-compressed btrfs partition image) onto the target with `zstdcat | dd`, gives it a fresh filesystem id and grows it to the partition, installs the per-machine packages (audio firmware, and a kernel the image lacks) from the bundled mirror, runs target system setup in the chroot, creates the user, and runs `omarchy-provision-user` for that user.
+The Nomarchy ISO is the only supported way to install Nomarchy. It ships the Nomarchy Configurator, writes a pre-built Arch Linux + Nomarchy root image (a zstd-compressed btrfs partition image) onto the target with `zstdcat | dd`, gives it a fresh filesystem id and grows it to the partition, installs the per-machine packages (audio firmware, and a kernel the image lacks) from the bundled mirror, runs target system setup in the chroot, creates the user, and runs `nomarchy-provision-user` for that user.
 
-## Get Omarchy
+## Get Nomarchy
 
 1. [Download the ISO](https://iso.nomarchy.dev/).
 2. Write it to a USB stick. Use [balenaEtcher](https://etcher.balena.io/) on Mac or Windows, or [caligula](https://github.com/ifd3f/caligula) on Linux.
@@ -21,17 +21,17 @@ Every release ISO has a `.sha256` file and a `.sig` file next to it. Run these c
 ```bash
 version=$(curl -fsSL https://api.github.com/repos/nomarchs/nomarchy/releases/latest | jq -r .tag_name)
 version=${version#v}
-curl -fLO "https://iso.nomarchy.dev/omarchy-$version.iso"
-curl -fsSLO "https://iso.nomarchy.dev/omarchy-$version.iso.sha256"
-sha256sum -c "omarchy-$version.iso.sha256"
+curl -fLO "https://iso.nomarchy.dev/nomarchy-$version.iso"
+curl -fsSLO "https://iso.nomarchy.dev/nomarchy-$version.iso.sha256"
+sha256sum -c "nomarchy-$version.iso.sha256"
 ```
 
 The checksum only catches a corrupted download. The `.sig` file proves that Nomarchy built the ISO. Fetch the Nomarchy signing key, then verify the ISO with GnuPG:
 
 ```bash
 curl -fsSL https://pkgs1.nomarchy.dev/nomarchy.gpg | gpg --import
-curl -fsSLO "https://iso.nomarchy.dev/omarchy-$version.iso.sig"
-gpg --verify "omarchy-$version.iso.sig" "omarchy-$version.iso"
+curl -fsSLO "https://iso.nomarchy.dev/nomarchy-$version.iso.sig"
+gpg --verify "nomarchy-$version.iso.sig" "nomarchy-$version.iso"
 ```
 
 The output must say `Good signature from "Nomarchy Signing Key <signing@nomarchy.dev>"` and show the primary key `218E346DFA0ADB9433EC3792610DD9DAF90DFD89`. A warning that the key is not certified with a trusted signature is expected. It means only that you have not signed the key yourself.
@@ -39,7 +39,7 @@ The output must say `Good signature from "Nomarchy Signing Key <signing@nomarchy
 ### More in the manual
 
 - [Getting started](https://github.com/nomarchs/nomarchy/blob/main/manual/02-getting-started.md): the install step by step, installing for another owner, and installing without encryption.
-- [Dual-boot install](https://github.com/nomarchs/nomarchy/blob/main/manual/50-dual-boot-install.md): install Omarchy in the free space of a drive, beside Windows or another OS.
+- [Dual-boot install](https://github.com/nomarchs/nomarchy/blob/main/manual/50-dual-boot-install.md): install Nomarchy in the free space of a drive, beside Windows or another OS.
 - [Unattended installs](https://github.com/nomarchs/nomarchy/blob/main/manual/51-unattended-installs.md): let the ISO install itself from a configuration on a second drive, with no keyboard and no wizard.
 
 # For maintainers
@@ -50,8 +50,8 @@ The rest of this file covers building, testing and publishing the ISO.
 
 | What | Where | When |
 | --- | --- | --- |
-| Release ISO | `https://iso.nomarchy.dev/omarchy-<version>.iso` (primary, nomarchs1) | Each release |
-| Release ISO, second mirror | `https://iso2.nomarchy.dev/omarchy-<version>.iso` | Each release |
+| Release ISO | `https://iso.nomarchy.dev/nomarchy-<version>.iso` (primary, nomarchs1) | Each release |
+| Release ISO, second mirror | `https://iso2.nomarchy.dev/nomarchy-<version>.iso` | Each release |
 
 Every release ISO has a `.sig` and a `.sha256` file next to it, on both mirrors. A published ISO is never replaced: a rebuilt release gets a new version.
 
@@ -87,7 +87,7 @@ Encryption itself is configured by the `disk_encryption` block inside `user_conf
 ssh-ed25519 AAAA... you@host
 ```
 
-When `authorized_keys` is present, autoinstall installs it as the user's `~/.ssh/authorized_keys`, enables `sshd`, and adds a `ufw allow ssh` rule — a stock Omarchy install ships openssh with the service disabled and its firewall opens neither port 22 nor anything else beyond LocalSend and Docker's DNS. Networking needs nothing extra; NetworkManager is already enabled with DHCP. Password SSH authentication is left at the distro default. An `authorized_keys` with no keys in it fails the install rather than producing a machine nobody can reach.
+When `authorized_keys` is present, autoinstall installs it as the user's `~/.ssh/authorized_keys`, enables `sshd`, and adds a `ufw allow ssh` rule — a stock Nomarchy install ships openssh with the service disabled and its firewall opens neither port 22 nor anything else beyond LocalSend and Docker's DNS. Networking needs nothing extra; NetworkManager is already enabled with DHCP. Password SSH authentication is left at the distro default. An `authorized_keys` with no keys in it fails the install rather than producing a machine nobody can reach.
 
 When `tailscale_authkey` is present (one key, blank lines and `#` comments ignored), the install adds the `tailscale` package from the ISO's bundled mirror — nothing is fetched from the network at install or boot — and stages the join for first boot: the key lands at `/etc/tailscale/authkey` (root-only), `tailscaled` is enabled, ufw allows traffic in on `tailscale0`, and a background unit runs `tailscale up` once the network is actually up, retrying until it succeeds without holding up the boot. After a successful join the key is deleted and the unit disables itself; until then both survive reboots, so a machine installed offline joins whenever it first gets connectivity. The node appears on the tailnet under the configured hostname. Use a reusable, pre-authorized (tagged) key so one drive image serves many machines — or an ephemeral key for disposable VMs.
 
@@ -102,69 +102,69 @@ genisoimage -output cidata.iso -volid cidata -joliet -rock cidata/
 ### Proxmox example
 
 ```bash
-qm create 101 --name my-omarchy \
+qm create 101 --name my-nomarchy \
   --bios ovmf --machine q35 --cpu host --cores 4 --memory 8192 \
   --ostype l26 --scsihw virtio-scsi-single \
   --efidisk0 local-lvm:0,efitype=4m,pre-enrolled-keys=0 \
   --scsi0 local-lvm:40,discard=on,iothread=1 \
   --net0 virtio,bridge=vmbr0 --vga virtio --serial0 socket \
-  --ide2 local:iso/omarchy.iso,media=cdrom \
+  --ide2 local:iso/nomarchy.iso,media=cdrom \
   --ide3 local:iso/cidata.iso,media=cdrom \
   --boot order='scsi0;ide2'
 
 qm start 101
 ```
 
-Boot order is disk first: the empty disk falls through to the ISO on the first boot, and the installed system boots from disk afterwards. The machine reboots into Omarchy on its own when the install finishes.
+Boot order is disk first: the empty disk falls through to the ISO on the first boot, and the installed system boots from disk afterwards. The machine reboots into Nomarchy on its own when the install finishes.
 
 Encrypted autoinstalls are not fully unattended — the LUKS passphrase prompt still needs someone at the first boot.
 
-`omarchy_install.language` in `user_configuration.json` takes a code from Omarchy's language registry, like `da` or `ja`, and becomes the installed system's language. Leave it out, or set `en`, for English.
+`nomarchy_install.language` in `user_configuration.json` takes a code from Nomarchy's language registry, like `da` or `ja`, and becomes the installed system's language. Leave it out, or set `en`, for English.
 
 ## Translations
 
-The configurator asks for a language first, on the screen that carries the intro and the hidden Ctrl+C entry into preparing the machine for another owner. It offers every language in Omarchy's registry (`default/i18n/locales.json` in the settings package). A language with a catalog in `configs/airootfs/usr/share/omarchy-iso/i18n/` also translates the installer. The others are listed by their English name, the installer stays in English, and the language still goes to the installed system as `/etc/omarchy/language`. The keyboard list then preselects the language's layout from `language-defaults.json`. The timezone list preselects the network's guess, and when that fails, the capital of the language's country from the same file. English, Arabic, Swahili and Tamil have no single home country, so they fall back to the plain timezone search.
+The configurator asks for a language first, on the screen that carries the intro and the hidden Ctrl+C entry into preparing the machine for another owner. It offers every language in Nomarchy's registry (`default/i18n/locales.json` in the settings package). A language with a catalog in `configs/airootfs/usr/share/nomarchy-iso/i18n/` also translates the installer. The others are listed by their English name, the installer stays in English, and the language still goes to the installed system as `/etc/nomarchy/language`. The keyboard list then preselects the language's layout from `language-defaults.json`. The timezone list preselects the network's guess, and when that fails, the capital of the language's country from the same file. English, Arabic, Swahili and Tamil have no single home country, so they fall back to the plain timezone search.
 
 Catalogs exist only for languages the live console can draw. The kernel's own console fonts carry just the IBM PC character set, so the installer loads Terminus, patched by `console-font.py` with the half blocks the logo is drawn with. That covers Latin, Greek and Cyrillic. CJK, Arabic, Hebrew, the Indic scripts, Thai and Vietnamese are beyond any 512-glyph console font.
 
-To add a string, put it in `en.json` and print it with `t <key> [args]`, where `%1`, `%2` take the arguments. A catalog that lacks the key shows it in English until a translation lands. `test/unit/test_installer_i18n.py` fails on a key English does not have, on placeholders that differ from English, and on a character the patched font cannot draw. The setup form vendored from Omarchy translates its own strings from Omarchy's catalogs, in the language the configurator names in `OMARCHY_FORM_LANGUAGE`, and takes the keyboard default and the offline timezone through `OMARCHY_FORM_KEYBOARD_DEFAULT` and `OMARCHY_FORM_TIMEZONE_FALLBACK`.
+To add a string, put it in `en.json` and print it with `t <key> [args]`, where `%1`, `%2` take the arguments. A catalog that lacks the key shows it in English until a translation lands. `test/unit/test_installer_i18n.py` fails on a key English does not have, on placeholders that differ from English, and on a character the patched font cannot draw. The setup form vendored from Nomarchy translates its own strings from Nomarchy's catalogs, in the language the configurator names in `NOMARCHY_FORM_LANGUAGE`, and takes the keyboard default and the offline timezone through `NOMARCHY_FORM_KEYBOARD_DEFAULT` and `NOMARCHY_FORM_TIMEZONE_FALLBACK`.
 
 ## Creating the ISO
 
-Run `./bin/omarchy-iso-make`; output goes into `./release`. Nomarchy builds x86_64 ISOs only. An ISO always uses `omarchy` and `omarchy-settings` from `[nomarchy]` and Arch's own mirrors (`configs/pacman-online.conf`): there is a single package channel. `--rc` names a release candidate's ISO, and `--local-source` builds the Omarchy packages from local checkouts; both only change the ISO's ref, which its file name carries.
+Run `./bin/nomarchy-iso-make`; output goes into `./release`. Nomarchy builds x86_64 ISOs only. An ISO always uses `nomarchy` and `nomarchy-settings` from `[nomarchy]` and Arch's own mirrors (`configs/pacman-online.conf`): there is a single package channel. `--rc` names a release candidate's ISO, and `--local-source` builds the Nomarchy packages from local checkouts; both only change the ISO's ref, which its file name carries.
 
 For local development, build the ISO from sibling checkouts:
 
 ```bash
-./bin/omarchy-iso-make --local-source ../omarchy-installer ../omarchy-pkgs
+./bin/nomarchy-iso-make --local-source ../nomarchy-installer ../nomarchy-pkgs
 ```
 
-Despite the local folder name, the first argument is the Omarchy source checkout (runtime commands, configs, setup scripts, themes, shell, migrations). The installer itself lives in this ISO repo.
+Despite the local folder name, the first argument is the Nomarchy source checkout (runtime commands, configs, setup scripts, themes, shell, migrations). The installer itself lives in this ISO repo.
 
 ## Testing the ISO
 
-Run `./bin/omarchy-iso-boot [release/omarchy.iso]`.
+Run `./bin/nomarchy-iso-boot [release/nomarchy.iso]`.
 
 Run `./test/all` for the fast, VM-free tests under `test/unit/`, which cover cidata autoinstall loading and the orchestrator's phases without needing a built ISO.
 
 To exercise installation alongside existing Windows-style partitions, run
-`./bin/omarchy-iso-test-windows-disk [release/omarchy.iso]`. It creates a
+`./bin/nomarchy-iso-test-windows-disk [release/nomarchy.iso]`. It creates a
 synthetic disk in `/tmp` with an existing ESP and data partition plus ample
 unallocated space, then offers to start an interactive installation on it. The
 fixture exercises Windows partition preservation but does not contain Windows.
 
 ## Acceptance testing the ISO
 
-Run `./bin/omarchy-iso-test [release/omarchy.iso]` to install the ISO into a headless VM by driving the real interactive install flow — the harness reads each screen via QMP screendumps + OCR and answers with virtual keystrokes, so the configurator wizard, install dashboard, reboot prompt, and SDDM login are all exercised exactly as a user would. It then boots the installed system, sends real VM keyboard shortcuts for the primary shell and window-management actions, and runs the in-guest acceptance suite (`test/acceptance` in the omarchy repo). The suite checks session and service health, the complete core-package manifest, user defaults, representative applications, menus, panels, live weather, launchers, visual selectors, notifications, clipboard, and other interactive shell behavior.
+Run `./bin/nomarchy-iso-test [release/nomarchy.iso]` to install the ISO into a headless VM by driving the real interactive install flow — the harness reads each screen via QMP screendumps + OCR and answers with virtual keystrokes, so the configurator wizard, install dashboard, reboot prompt, and SDDM login are all exercised exactly as a user would. It then boots the installed system, sends real VM keyboard shortcuts for the primary shell and window-management actions, and runs the in-guest acceptance suite (`test/acceptance` in the nomarchy repo). The suite checks session and service health, the complete core-package manifest, user defaults, representative applications, menus, panels, live weather, launchers, visual selectors, notifications, clipboard, and other interactive shell behavior.
 
 Visual checkpoints are saved as `success-<step>.png` or `failure-<step>.png` alongside the serial and install logs in `test-runs/<iso>/runs/<timestamp>/`. Independent test files and applications continue after a failure so one broken surface does not hide the rest of the report. The harness then stops the VM and opens the ordered screenshots in `imv` for quick visual review.
 
-The harness syncs the acceptance suite from `$OMARCHY_PATH` when it is available. The install phase produces a reusable base image, so iterating against another checkout is fast:
+The harness syncs the acceptance suite from `$NOMARCHY_PATH` when it is available. The install phase produces a reusable base image, so iterating against another checkout is fast:
 
 ```bash
-./bin/omarchy-iso-test release/omarchy.iso --install-only        # once per ISO
-./bin/omarchy-iso-test release/omarchy.iso --reuse-base \
-  --sync-omarchy ../omarchy                                      # fast loop against local tests
+./bin/nomarchy-iso-test release/nomarchy.iso --install-only        # once per ISO
+./bin/nomarchy-iso-test release/nomarchy.iso --reuse-base \
+  --sync-nomarchy ../nomarchy                                      # fast loop against local tests
 ```
 
 Pass `--encrypt` to drive the encrypted install flow (including typing the LUKS passphrase at boot) instead of the unencrypted one. Pass `--no-preview` to collect the same visual artifacts without opening them in `imv` when the run finishes.
@@ -174,27 +174,27 @@ Pass `--encrypt` to drive the encrypted install flow (including typing the LUKS 
 Scenarios under `test/integration.d/` boot a real ISO install in QEMU and assert on what the running system actually does. The runner installs the ISO once — unattended, from a generated cidata drive — and saves the result as a reusable base image; every scenario then boots a throwaway overlay of that base with its own copy of the firmware vars, so neither disk nor NVRAM state leaks between runs. Shared machinery (VM lifecycle, QMP screendump + OCR console driving, virtual keystrokes, guest SSH, the cidata build) lives in `test/integration.d/base-test.sh`, so a new scenario is one file.
 
 ```bash
-./test/integration release/omarchy.iso                   # install once, run all scenarios
-./test/integration release/omarchy.iso --reuse-base      # fast loop against the saved base
-./test/integration release/omarchy.iso factory-reset     # a single named scenario
+./test/integration release/nomarchy.iso                   # install once, run all scenarios
+./test/integration release/nomarchy.iso --reuse-base      # fast loop against the saved base
+./test/integration release/nomarchy.iso factory-reset     # a single named scenario
 ```
 
-The first scenario is `factory-reset`: it proves `omarchy-system-factory-reset` hands a machine on without destroying a shared ESP. The installed ESP gets a Windows entry with payload plus a second Linux cloned under a foreign machine-id with its own boot directory and UKIs; a real factory reset is then driven through a guest pty, and the harness asserts the foreign entries survive both the staged reset and first-boot provisioning, that the old Omarchy identity is fully retired, and that the machine reaches first-boot setup unattended.
+The first scenario is `factory-reset`: it proves `nomarchy-system-factory-reset` hands a machine on without destroying a shared ESP. The installed ESP gets a Windows entry with payload plus a second Linux cloned under a foreign machine-id with its own boot directory and UKIs; a real factory reset is then driven through a guest pty, and the harness asserts the foreign entries survive both the staged reset and first-boot provisioning, that the old Nomarchy identity is fully retired, and that the machine reaches first-boot setup unattended.
 
-`corrupt-image` proves a bad install medium is refused before the disk is touched. It copies the ISO and flips one byte a megabyte into the root image stream itself — addressed from the extent xorriso reports out of the ISO9660 directory records, so the damage lands in the shipped bytes and nowhere else — then autoinstalls from that copy: `omarchy-root-image-verify.service` (which hashes the image at boot, while a user would be in the configurator) must fail, the install must halt in its pre-flight phase with the "re-flash" advice on screen, and the target disk must still have no partition table. It boots the ISO itself rather than the base image, so it also works standalone with `OMARCHY_INTEGRATION_ISO` set.
+`corrupt-image` proves a bad install medium is refused before the disk is touched. It copies the ISO and flips one byte a megabyte into the root image stream itself — addressed from the extent xorriso reports out of the ISO9660 directory records, so the damage lands in the shipped bytes and nowhere else — then autoinstalls from that copy: `nomarchy-root-image-verify.service` (which hashes the image at boot, while a user would be in the configurator) must fail, the install must halt in its pre-flight phase with the "re-flash" advice on screen, and the target disk must still have no partition table. It boots the ISO itself rather than the base image, so it also works standalone with `NOMARCHY_INTEGRATION_ISO` set.
 
 Artifacts — screenshots, the fixtured/staged/final `limine.conf`, the reset typescript, and the factory-reset log — land under `test-runs/<iso>-integration/runs/<timestamp>-<scenario>/`, and `--no-preview` skips the `imv` review just like the acceptance harness.
 
 ## Update testing
 
-`test/upgrade-test` checks what an existing user gets. It takes an installed system, updates it from `[nomarchy]` with `omarchy update` the way a user would, reboots it, and checks what came back: the update's exit status, skipped migrations, that the reboot comes back by itself into an installed kernel, the channel (`stable`), failed units, the desktop, the user's wallpaper and the boot menu.
+`test/upgrade-test` checks what an existing user gets. It takes an installed system, updates it from `[nomarchy]` with `nomarchy update` the way a user would, reboots it, and checks what came back: the update's exit status, skipped migrations, that the reboot comes back by itself into an installed kernel, the channel (`stable`), failed units, the desktop, the user's wallpaper and the boot menu.
 
 ```bash
-./test/integration release/omarchy.iso boot                          # installs once, leaves the installed disk
-./test/upgrade-test test-runs/omarchy-integration update-evidence    # updates that install
+./test/integration release/nomarchy.iso boot                          # installs once, leaves the installed disk
+./test/upgrade-test test-runs/nomarchy-integration update-evidence    # updates that install
 ```
 
-The install has to be older than the `omarchy` package the repository publishes, or there is nothing to update and the test says so without running. `REPO_URL` (default `https://pkgs1.nomarchy.dev/nomarchy`) names the repository it asks. The evidence folder gets `report.md`, the update's output, and a picture of the desktop before and after.
+The install has to be older than the `nomarchy` package the repository publishes, or there is nothing to update and the test says so without running. `REPO_URL` (default `https://pkgs1.nomarchy.dev/nomarchy`) names the repository it asks. The evidence folder gets `report.md`, the update's output, and a picture of the desktop before and after.
 
 Pass `--release-iso` to `test/integration` when the ISO is a shipped release rather than a build of this tree. The install is then not held to what only this tree's installer does: a first boot that runs the `ConditionNeedsUpdate=` units, as the 4.0.6 ISO does, is noted instead of failing the install.
 
@@ -202,15 +202,15 @@ Pass `--release-iso` to `test/integration` when the ISO is a shipped release rat
 
 Release ISOs are built on the maintainer's workstation and signed on nomarchs1, the only machine that holds the Nomarchy signing key.
 
-Run `./bin/omarchy-iso-release VERSION`. It builds the ISO (skip that with `--no-make` to release the newest build in `release/`), copies it to `release/omarchy-VERSION.iso` and writes `release/omarchy-VERSION.iso.sha256` beside it. Add `--rc` to release an RC build: an unnumbered version becomes `omarchy-VERSION-rc.iso`, a numbered one such as `4.1.0rc2` keeps its own name.
+Run `./bin/nomarchy-iso-release VERSION`. It builds the ISO (skip that with `--no-make` to release the newest build in `release/`), copies it to `release/nomarchy-VERSION.iso` and writes `release/nomarchy-VERSION.iso.sha256` beside it. Add `--rc` to release an RC build: an unnumbered version becomes `nomarchy-VERSION-rc.iso`, a numbered one such as `4.1.0rc2` keeps its own name.
 
 It signs and uploads nothing. It ends by printing the commands that publish the ISO:
 
 ```bash
 ssh -p 2022 <user>@nomarchs1.nomarchy.dev mkdir -p /tmp/nomarchy-iso-inbox
-scp -P 2022 release/omarchy-VERSION.iso release/omarchy-VERSION.iso.sha256 <user>@nomarchs1.nomarchy.dev:/tmp/nomarchy-iso-inbox/
+scp -P 2022 release/nomarchy-VERSION.iso release/nomarchy-VERSION.iso.sha256 <user>@nomarchs1.nomarchy.dev:/tmp/nomarchy-iso-inbox/
 # on nomarchs1, signing key unlocked:
-sudo nomarchy-publish-iso /tmp/nomarchy-iso-inbox/omarchy-VERSION.iso
+sudo nomarchy-publish-iso /tmp/nomarchy-iso-inbox/nomarchy-VERSION.iso
 rm -rf /tmp/nomarchy-iso-inbox
 ```
 
@@ -220,10 +220,10 @@ Set `NOMARCHY_ISO_SSH=user@nomarchs1.nomarchy.dev` to have the commands printed 
 
 ## LUKS calibration during live boot
 
-`omarchy-luks-calibrate.service` runs cryptsetup's 2000 ms Argon2id benchmark
+`nomarchy-luks-calibrate.service` runs cryptsetup's 2000 ms Argon2id benchmark
 after the medium verifiers, while the wizard is open. It publishes only the
 iteration, memory and parallel costs in a root-only file under
-`/run/omarchy-luks-calibration/`; no password, volume key or header is cached.
+`/run/nomarchy-luks-calibration/`; no password, volume key or header is cached.
 Both the free-space wizard and archinstall's full-disk format consume it.
 Each format still creates a fresh header, salt and volume key.
 
