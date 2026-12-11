@@ -104,6 +104,31 @@ run_release --no-make --rc 9.9.9rc2 >/dev/null
   fail "a numbered candidate keeps its own name" "$(ls "$sandbox/release")"
 pass "release candidates keep their naming"
 
+# A release ISO carries the Nomarchy name, in the file, its checksum and every
+# command and URL printed for publishing it.
+run_release --no-make 0.1.0rc2 >"$work/out"
+for line in \
+  "  Local:  $sandbox/release/nomarchy-0.1.0rc2.iso" \
+  "  sudo nomarchy-publish-iso /tmp/nomarchy-iso-inbox/nomarchy-0.1.0rc2.iso" \
+  "  https://iso.nomarchy.dev/nomarchy-0.1.0rc2.iso" \
+  "  https://iso2.nomarchy.dev/nomarchy-0.1.0rc2.iso"; do
+  grep -qxF -- "$line" "$work/out" ||
+    fail "release ISOs are named nomarchy-<version>.iso" "missing: $line"$'\n'"$(cat "$work/out")"
+done
+[[ "$(cut -d " " -f 3 "$sandbox/release/nomarchy-0.1.0rc2.iso.sha256" 2>/dev/null)" == nomarchy-0.1.0rc2.iso ]] ||
+  fail "release ISOs are named nomarchy-<version>.iso" "$(ls "$sandbox/release")"
+pass "release ISOs are named nomarchy-<version>.iso"
+
+# A build left in release/ from before the rename is not a Nomarchy build, even
+# when it is the newest file there.
+printf 'old omarchy build\n' >"$sandbox/release/omarchy-2099.12.31-x86_64-quattro.iso"
+touch -d '+1 hour' "$sandbox/release/omarchy-2099.12.31-x86_64-quattro.iso"
+run_release --no-make 0.1.0rc3 >/dev/null
+cmp -s "$sandbox/release/nomarchy-0.1.0rc3.iso" "$sandbox/release/nomarchy-2099.01.01-x86_64-quattro.iso" ||
+  fail "release takes only nomarchy-* builds" "$(ls -l "$sandbox/release")"
+rm "$sandbox/release/omarchy-2099.12.31-x86_64-quattro.iso"
+pass "release takes only nomarchy-* builds"
+
 (cd "$sandbox/release" && sha256sum -c --status nomarchy-9.9.9.iso.sha256) ||
   fail "sha256sum -c verifies the ISO from its own directory"
 pass "sha256sum -c verifies the ISO from its own directory"

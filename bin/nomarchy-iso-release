@@ -69,7 +69,7 @@ else
   echo -e "\e[31mSkipping remaking ISOs\e[0m"
 fi
 
-latest_iso=$(\ls -t "$BUILD_RELEASE_PATH"/*"x86_64-$ISO_REF".iso | head -n1)
+latest_iso=$(\ls -t "$BUILD_RELEASE_PATH"/nomarchy-*"x86_64-$ISO_REF".iso | head -n1)
 release_iso="$BUILD_RELEASE_PATH/nomarchy-$BUILD_VERSION$RELEASE_SUFFIX.iso"
 cp "$latest_iso" "$release_iso"
 
