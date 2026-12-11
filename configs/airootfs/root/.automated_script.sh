@@ -56,7 +56,7 @@ export FORCE_COLOR=1
 if [[ ${NOMARCHY_INSTALL_DEBUG:-} == "1" ]]; then
   echo "=== Nomarchy ISO debug build ==="
   [[ -f /usr/share/nomarchy-iso/build-info ]] && cat /usr/share/nomarchy-iso/build-info
-  pacman -Q nomarchy-settings nomarchy-keyring nomarchy-keyring 2>/dev/null || true
+  pacman -Q nomarchy-settings nomarchy-keyring 2>/dev/null || true
   echo "================================"
 fi
 

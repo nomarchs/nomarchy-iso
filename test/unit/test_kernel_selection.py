@@ -230,8 +230,8 @@ class KernelSelectionTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp)
             files = {
-                "usr/lib/modules/7.2-nomarchy/pkgbase": "linux-omarchy\n",
-                "usr/lib/modules/7.2-nomarchy/build/include/config/kernel.release": "7.2-nomarchy\n",
+                "usr/lib/modules/7.2-omarchy/pkgbase": "linux-omarchy\n",
+                "usr/lib/modules/7.2-omarchy/build/include/config/kernel.release": "7.2-omarchy\n",
                 "usr/lib/modules/7.2-t2/pkgbase": "linux-t2\n",
                 "usr/lib/modules/7.2-t2/build/include/config/kernel.release": "7.2-t2\n",
                 "boot/limine.conf": "/Nomarchy\n",
